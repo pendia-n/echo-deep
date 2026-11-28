@@ -106,25 +106,29 @@ export class DiveRoom extends DurableObject<Bindings> {
         return json(snapshot(run, balance));
       }
       if (!run || run.id !== input.id) return json({ error: 'This expedition has ended.' }, 409);
-      if (pathname === '/end') {
-        run.finished = true;
-        await storage.put('run', run);
-        return json(snapshot(run, await this.pay(run, userId)));
-      }
-      if (pathname !== '/step') return json({ error: 'Not found.' }, 404);
-      const { from, frames } = input;
-      if (!Number.isSafeInteger(from) || !Array.isArray(frames) || !frames.length || frames.length > batchSize * 2
+      const ending = pathname === '/end';
+      if (!ending && pathname !== '/step') return json({ error: 'Not found.' }, 404);
+      const from = input.from ?? (ending ? run.dive.step : undefined);
+      const frames = input.frames ?? (ending ? [] : undefined);
+      if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 0 || !Array.isArray(frames)
+        || (!ending && !frames.length) || frames.length > batchSize * (ending ? 4 : 2)
         || frames.some(value => !Number.isInteger(value) || value < 0 || value > 24 || (value & 15) > 8)) {
         return json({ error: 'Invalid controls.' }, 400);
       }
-      if (from !== run.dive.step || run.finished) return json(snapshot(run, await this.pay(run, userId)));
-      const now = Date.now();
-      const dueAt = run.clock + frames.length * frameMs;
-      if (dueAt > now + 300) return json({ wait: Math.max(120, dueAt - now) }, 429);
-      // Buffered controls never turn a long interruption into playable time.
-      run.clock = Math.max(now - 350, dueAt);
-      for (const value of frames) advance(run.dive, value);
-      run.finished = run.dive.hull <= 0;
+      if (run.finished || from > run.dive.step || (!ending && from !== run.dive.step)) {
+        return json(snapshot(run, await this.pay(run, userId)));
+      }
+      // A step request already in flight when the player clicks End may have
+      // applied a prefix. Only replay the remaining, unacknowledged inputs.
+      const pending = frames.slice(run.dive.step - from);
+      if (pending.length) {
+        const now = Date.now();
+        const dueAt = run.clock + pending.length * frameMs;
+        if (dueAt > now + 300) return json({ wait: Math.max(120, dueAt - now) }, 429);
+        run.clock = Math.max(now - 350, dueAt);
+        for (const value of pending) advance(run.dive, value);
+      }
+      run.finished = ending || run.dive.hull <= 0;
       await storage.put('run', run);
       return json(snapshot(run, await this.pay(run, userId)));
     });

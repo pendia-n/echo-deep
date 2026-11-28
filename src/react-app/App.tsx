@@ -8,7 +8,7 @@ type Run = { id: string; dive: Dive; finished: boolean; paid: number };
 type Payload = { run?: Run | null; balance?: number; error?: string };
 type Controls = {
   shown: Dive; run: Run | null; queue: number[]; direction: number; sonar: boolean;
-  sending: boolean; retryAt: number; generation: number; pending: string | null;
+  sending: boolean; ending: boolean; retryAt: number; generation: number; pending: string | null;
 };
 const preview = newDive(451879);
 const directions = [
@@ -40,7 +40,7 @@ function App() {
   const camera = useRef({ x: preview.x, y: preview.y });
   const control = useRef<Controls>({
     shown: structuredClone(preview), run: null, queue: [], direction: 5, sonar: false,
-    sending: false, retryAt: 0, generation: 0, pending: null,
+    sending: false, ending: false, retryAt: 0, generation: 0, pending: null,
   });
   const [profile, setProfile] = useState<Profile>();
   const [saved, setSaved] = useState<Run | null>(null);
@@ -151,7 +151,7 @@ function App() {
       const delta = previous ? Math.min(120, now - previous) : 0;
       previous = now;
       const state = control.current;
-      if (state.run && !state.run.finished && !document.hidden) {
+      if (state.run && !state.run.finished && !state.ending && !document.hidden) {
         timeInFrame += delta;
         while (timeInFrame >= frameMs) {
           timeInFrame -= frameMs;
@@ -252,9 +252,15 @@ function App() {
     steer(0);
     state.generation += 1;
     state.sending = true;
+    state.ending = true;
     try {
-      const result = await api<Payload>('end', { id: state.run.id });
-      if (result.status !== 200 || !result.data.run) throw new Error(result.data.error ?? 'Could not end the dive.');
+      const input = { id: state.run.id, from: state.run.dive.step, frames: state.queue.slice() };
+      let result = await api<Payload & { wait?: number }>('end', input);
+      if (result.status === 429) {
+        await new Promise(resolve => setTimeout(resolve, result.data.wait ?? 350));
+        result = await api<Payload>('end', input);
+      }
+      if (result.status !== 200 || !result.data.run?.finished) throw new Error(result.data.error ?? 'Could not end the dive.');
       const balance = result.data.balance;
       if (typeof balance === 'number') setProfile(value => value ? { ...value, balance } : value);
       state.run = result.data.run;
@@ -270,6 +276,7 @@ function App() {
       steer(directionBefore);
     } finally {
       state.sending = false;
+      state.ending = false;
       setBusy(false);
     }
   }
