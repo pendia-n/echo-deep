@@ -1,0 +1,138 @@
+// The browser and the Worker replay the same fixed-rate submarine physics.
+export const frameMs = 100;
+export const batchSize = 10;
+export const rewardSteps = 600_000 / frameMs;
+export const thrust = [
+  [0, 0], [0, -1], [Math.SQRT1_2, -Math.SQRT1_2], [1, 0],
+  [Math.SQRT1_2, Math.SQRT1_2], [0, 1], [-Math.SQRT1_2, Math.SQRT1_2],
+  [-1, 0], [-Math.SQRT1_2, -Math.SQRT1_2],
+] as const;
+const clearance = 22;
+export type Dive = {
+  seed: number; step: number; active: number; x: number; y: number;
+  vx: number; vy: number; heading: number; hull: number; wall: boolean;
+  hurt: number; sonar: number; sonarX: number; sonarY: number; deepest: number;
+  still: number; discoveries: number[]; creatureContacts: number[];
+};
+
+export function hash(seed: number, key: number) {
+  let n = Math.imul(seed ^ (key | 0), 0x85ebca6b);
+  n ^= n >>> 16;
+  n = Math.imul(n, 0xc2b2ae35);
+  n ^= n >>> 13;
+  return (n >>> 0) / 4294967296;
+}
+
+export function trench(seed: number, y: number) {
+  const depth = Math.max(0, y);
+  const ease = Math.min(1, Math.max(0, (depth - 180) / 800));
+  const phase = hash(seed, 125) * 6.283;
+  const middle = (Math.sin(depth / 445 + phase) * 168
+    + Math.cos(depth / 220 + phase * 2) * 61
+    + Math.sin(depth / 1400 + phase) * 96) * ease;
+  const half = 201 - Math.min(53, Math.floor(depth / 1100) * 3)
+    + 29 * Math.sin(depth / 310 + phase)
+    + 10 * Math.cos(depth / 69 + phase);
+  return { middle, left: middle - half, right: middle + half };
+}
+
+const families = ['Jelly', 'Lanternfish', 'Ribbon eel', 'Glass ray', 'Squid', 'Crab'] as const;
+export function creature(seed: number, id: number, step: number) {
+  const base = 385 + id * 130 + hash(seed, id * 7 + 1) * 58;
+  const tier = Math.min(25, 1 + Math.floor(base / 420));
+  const r = hash(seed, id * 7 + 2);
+  const phase = hash(seed, id * 7 + 3) * 6.283;
+  const size = 14 + tier * .46 + r * 15;
+  const family = Math.floor(hash(seed, id * 7 + 4) * families.length);
+  const t = step / 10;
+  const y = base + Math.sin(t * .53 + phase) * (11 + r * 24);
+  const wall = trench(seed, y);
+  const fraction = .15 + r * .7 + Math.sin(t * (.55 + tier * .014) + phase) * (.12 + tier * .002);
+  const x = wall.left + 18 + (wall.right - wall.left - 36) * Math.max(.06, Math.min(.94, fraction));
+  const hue = [190, 44, 294, 158, 348, 28][family] + (tier - 1) * 1.4;
+  return {
+    id, x, y, tier, size, family, phase, hue, name: families[family],
+    damage: 8 + Math.ceil(tier * 1.1),
+    facing: Math.cos(t * (.55 + tier * .014) + phase) >= 0 ? 1 : -1,
+  };
+}
+
+export function nearby(seed: number, from: number, to: number, step: number) {
+  const first = Math.max(0, Math.floor((from - 460) / 130));
+  const last = Math.max(-1, Math.ceil((to - 325) / 130));
+  const result = [];
+  for (let id = first; id <= last; id++) result.push(creature(seed, id, step));
+  return result;
+}
+
+export function newDive(seed: number): Dive {
+  return {
+    seed, step: 0, active: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
+    wall: false, hull: 100, hurt: -20, sonar: -65, sonarX: 0, sonarY: 148,
+    deepest: 148, still: 0, discoveries: [], creatureContacts: [],
+  };
+}
+
+export function advance(dive: Dive, input: number) {
+  if (dive.hull <= 0) return;
+  dive.step += 1;
+  const direction = input & 15;
+  if ((input & 16) && dive.step - dive.sonar >= 34) {
+    dive.sonar = dive.step;
+    dive.sonarX = dive.x;
+    dive.sonarY = dive.y;
+  }
+  const [dx, dy] = thrust[direction];
+  if (direction > 0) dive.heading = direction;
+  dive.vx += (dx * 99 - dive.vx) * .44;
+  dive.vy += (dy * 99 - dive.vy) * .44;
+  const oldX = dive.x;
+  const oldY = dive.y;
+  dive.y = Math.max(28, dive.y + dive.vy / 10);
+  const wall = trench(dive.seed, dive.y);
+  const low = wall.left + clearance;
+  const high = wall.right - clearance;
+  dive.x += dive.vx / 10;
+  const impact = dive.x < low || dive.x > high;
+  if (impact) {
+    dive.x = Math.max(low, Math.min(high, dive.x));
+    dive.vx *= .18;
+    if (!dive.wall) {
+      dive.hull = Math.max(0, dive.hull - 25);
+      dive.hurt = dive.step;
+      dive.wall = true;
+    }
+  } else if (dive.x > low + 13 && dive.x < high - 13) {
+    dive.wall = false;
+  }
+  const hits: number[] = [];
+  for (const fish of nearby(dive.seed, dive.y - 130, dive.y + 130, dive.step)) {
+    const distance = Math.hypot(fish.x - dive.x, fish.y - dive.y);
+    if (distance <= fish.size * .71 + 18) {
+      hits.push(fish.id);
+      if (dive.step - dive.hurt >= 13 && !dive.creatureContacts.includes(fish.id)) {
+        dive.hull = Math.max(0, dive.hull - fish.damage);
+        dive.hurt = dive.step;
+      }
+    }
+  }
+  dive.creatureContacts = hits;
+  const sonarAge = dive.step - dive.sonar;
+  if (sonarAge <= 20) {
+    for (const fish of nearby(dive.seed, dive.sonarY - 340, dive.sonarY + 340, dive.step)) {
+      const d = Math.hypot(fish.x - dive.sonarX, fish.y - dive.sonarY);
+      if (Math.abs(d - sonarAge * 17) < 40 && !dive.discoveries.includes(fish.id)) {
+        dive.discoveries.push(fish.id);
+      }
+    }
+  }
+  // Movement counts only near the expedition frontier. Repeating a safe loop or
+  // leaving the submarine parked cannot earn survival minutes.
+  dive.deepest = Math.max(dive.deepest, dive.y);
+  const moving = direction !== 0 && Math.hypot(dive.x - oldX, dive.y - oldY) > 2.8;
+  const nearFrontier = dive.y > Math.max(190, dive.deepest - 420);
+  if (moving && nearFrontier && dive.hull > 0) {
+    dive.still = dive.y >= dive.deepest - 1 && dive.y > oldY ? 0 : dive.still + 1;
+    if (dive.still <= 180) dive.active += 1;
+  }
+}

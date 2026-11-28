@@ -1,45 +1,118 @@
-#root {
-	max-width: 1280px;
-	margin: 0 auto;
-	padding: 2rem;
-	text-align: center;
+.shell { min-height: 100svh; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: .7rem;
+  padding: .7rem max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-right)) .7rem max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-left));
+  min-height: 58px;
+  position: relative; z-index: 2;
+  border-bottom: 1px solid #284343; background: #071c1e;
 }
+.back, .balance { color: #bfe0d0; text-decoration: none; font-size: .875rem; font-weight: 750; white-space: nowrap; }
+.back:hover, .balance:hover { color: #fff0af; }
+.bar-game { font-size: .82rem; font-weight: 750; color: #d7ebe0; letter-spacing: .19em; text-transform: uppercase; white-space: nowrap; }
+.balance { padding: .35rem .65rem; border: 1px solid #365e59; border-radius: 20px; }
+.flight { min-height: calc(100svh - 58px); display: grid; align-items: center; position: relative; isolation: isolate; }
+.flight canvas { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; display: block; }
+.flight::before {
+  z-index: -1; position: absolute; inset: 0; content: ""; pointer-events: none;
+  background: linear-gradient(90deg,#061517 2%,#07191bea 36%,#06171855 67%,#08181a20);
+}
+.intro {
+  z-index: 0; width: min(100%, 625px); padding: clamp(1.5rem, 7vw, 6rem) clamp(1rem, 5.2vw, 5.8rem);
+}
+.eyebrow { color: #9bd4be; font-size: .77rem; letter-spacing: .17em; font-weight: 800; text-transform: uppercase; margin: 0 0 .7rem; }
+h1 { font-size: clamp(4rem, 10vw, 9rem); letter-spacing: -.085em; line-height: .82; margin: 0 0 1.25rem; color: #ebedc9; }
+.deck { font-size: clamp(1rem, 1.5vw, 1.2rem); color: #c1dace; line-height: 1.55; margin: 0; max-width: 365px; }
+.entry {
+  margin: 1.5rem 0 1.25rem; border-block: 1px solid #31504c; color: #c1dace;
+  display: grid; grid-template-columns: 1fr 1.7fr; max-width: 440px; gap: .6rem; padding: .65rem 0;
+  font-size: .8rem; font-weight: 680;
+}
+.entry strong { color: #f0da8c; display: block; font-size: 1rem; margin-top: .18rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: stretch; }
+.primary, .secondary, .stop, .sonar {
+  border-radius: 7px; padding: .7rem 1rem; border: 1px solid #dfd88e;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+  min-height: 44px; font-weight: 800; font-size: .875rem; white-space: nowrap;
+}
+.primary { color: #152922; background: #e2db93; }
+.primary:hover { background: #fff4a5; }
+.secondary { color: #c9e6d9; background: #123231; border-color: #476962; }
+.secondary:hover { background: #234844; }
+.text-button { background: none; border: 0; min-height: 42px; padding: .4rem 0; font-size: .8rem; color: #b5d6c6; text-decoration: underline; text-underline-offset: 3px; }
+.intro > .text-button { margin-top: .33rem; }
+.help { font-size: .84rem; line-height: 1.55; margin: 0; padding-left: 1rem; color: #dbebe2; max-width: 430px; }
+.help li + li { margin-top: .35rem; }
+.message, .flight-notice { color: #ffe8a9; font-size: .82rem; }
 
-.logo {
-	height: 6em;
-	padding: 1.5em;
-	will-change: filter;
-	transition: filter 300ms;
+.shell--playing { height: 100dvh; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; }
+.shell--playing .flight { align-items: start; min-height: 0; }
+.shell--playing .flight::before { display: none; }
+.shell--playing canvas { touch-action: none; z-index: -1; }
+.stop { min-height: 44px; padding: .45rem .78rem; color: #ffe9a3; border-color: #8a7953; background: #333327; }
+.stop[aria-pressed="true"] { background: #e2db93; color: #142a23; }
+.instruments { display: flex; justify-content: space-between; align-items: flex-start; gap: clamp(.45rem, 2vw, 1.25rem); margin: max(.65rem, env(safe-area-inset-top)) clamp(.6rem, 3vw, 2.25rem) 0; font-variant-numeric: tabular-nums; pointer-events: none; }
+.instruments > div { border: 1px solid #507471; border-radius: 8px; padding: .48rem clamp(.44rem,1.55vw,1.05rem); background: #081e21e8; }
+.instruments small, .readout span { display: block; color: #a8d0c1; font-size: clamp(.6rem,1.6vw,.72rem); font-weight: 750; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.readout { display: flex; min-width: clamp(76px,13vw,145px); justify-content: space-between; align-items: center; gap: .45rem; }
+.instruments strong { display: block; font-family: ui-monospace, Menlo, monospace; font-size: clamp(.95rem, 2.8vw, 1.45rem); color: #ecedd0; line-height: 1.1; }
+.hull .readout strong { font-size: .8rem; }
+.depth { min-width: 7ch; text-align: center; }
+.depth strong span { font-size: .7em; color: #c7d7bd; }
+.survival { text-align: right; }
+meter { height: 7px; width: 100%; border-radius: 4px; display: block; margin-top: .29rem; appearance: none; }
+meter::-webkit-meter-bar { background: #173633; border: none; }
+meter::-webkit-meter-optimum-value { background: #b3d696; }
+meter::-webkit-meter-suboptimum-value { background: #e6b973; }
+meter::-webkit-meter-even-less-good-value { background: #eb8c72; }
+meter::-moz-meter-bar { background: #afd29b; }
+.flight-tools {
+  position: absolute; z-index: 2; left: clamp(.6rem,3vw,2.25rem); right: clamp(.6rem,3vw,2.25rem);
+  bottom: max(.65rem, env(safe-area-inset-bottom)); display: grid;
+  grid-template-columns: 1fr auto 1fr; align-items: end; gap: .5rem; pointer-events: none;
 }
-.logo:hover {
-	filter: drop-shadow(0 0 2em #646cffaa);
+.flight-tools button { pointer-events: auto; }
+.control-note, .flight-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
+.control-note span {
+  border: 1px solid #3b6966; background: #0a2225e9; border-radius: 5px; color: #d4e8da;
+  font-size: clamp(.61rem,1.75vw,.75rem); font-weight: 700; padding: .35rem .42rem; white-space: nowrap;
 }
-.logo.react:hover {
-	filter: drop-shadow(0 0 2em #61dafbaa);
+.helm { display: grid; grid-template-columns: repeat(3, 42px); gap: 3px; }
+.helm button {
+  width: 42px; height: 41px; border: 1px solid #58817b; border-radius: 7px; padding: 0;
+  color: #edebc9; background: #09292bdc; font-size: 1.18rem; font-family: ui-monospace, monospace;
+  touch-action: none;
 }
-.logo.cloudflare:hover {
-	filter: drop-shadow(0 0 2em #f6821faa);
+.helm button:hover, .helm button[aria-pressed="true"] { background: #dcd794; color: #102725; border-color: #e9df9d; }
+.flight-actions { align-items: flex-end; }
+.flight-actions .text-button { min-height: 37px; background: #0a2225e9; border-radius: 5px; padding: .28rem .48rem; }
+.sonar { padding: .44rem .58rem; border-color: #79b7a7; background: #1d4741; color: #d3ede1; }
+.flight-notice { position: absolute; bottom: max(145px, 20%); left: 50%; transform: translateX(-50%); background: #132c29; border-radius: 6px; padding: .5rem; width: max-content; max-width: 90%; z-index: 3; }
+.intro--results h1 { font-size: clamp(3.5rem, 9vw, 7rem); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; color: #c1dace; margin: 1.5rem 0; max-width: 375px; }
+.stats dt { font-size: .82rem; }
+.stats dd { margin: .2rem 0 0; color: #e5dc9d; font-size: 1.22rem; font-weight: 770; }
+@media (max-width: 690px) {
+  .flight { align-items: end; }
+  .flight::before { background: linear-gradient(0deg,#061517 7%,#071819f5 41%,#06171875 73%,#08181a1a); }
+  .intro { padding-top: max(1.75rem, 20svh); }
+  .intro h1 br { display: none; }
+  .intro h1 br::after { content: " "; }
+  .intro h1 { font-size: clamp(3.9rem, 14.2vw, 6.2rem); }
 }
-
-@keyframes logo-spin {
-	from {
-		transform: rotate(0deg);
-	}
-	to {
-		transform: rotate(360deg);
-	}
+@media (max-width: 330px) {
+  .helm { grid-template-columns: repeat(3, 37px); }
+  .helm button { width: 37px; height: 38px; }
+  .bar-game { font-size: .73rem; }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-	a:nth-of-type(2) .logo {
-		animation: logo-spin infinite 20s linear;
-	}
-}
-
-.card {
-	padding: 2em;
-}
-
-.read-the-docs {
-	color: #888;
+@media (max-height: 510px) and (orientation: landscape) {
+  .topbar { min-height: 44px; padding-top: .15rem; padding-bottom: .15rem; }
+  .stop { min-height: 36px; }
+  .flight-tools { grid-template-columns: auto 1fr auto; }
+  .helm { grid-row: 1; grid-template-columns: repeat(3, 36px); }
+  .helm button { width: 36px; height: 33px; }
+  .control-note { margin-left: .35rem; }
+  .intro { padding-block: 1.15rem; }
+  .intro h1 { font-size: clamp(2.8rem, 7vw, 5rem); }
+  .intro h1 br { display: none; }
+  .entry { margin: .65rem 0 .6rem; }
 }
