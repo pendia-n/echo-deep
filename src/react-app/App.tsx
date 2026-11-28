@@ -281,7 +281,7 @@ function App() {
   const zone = depth < 1350 ? 'Twilight shelf' : depth < 3600 ? 'Midnight trench' : depth < 7100 ? 'Abyssal plain' : 'Hadal deep';
   return <main className={'shell ' + (inGame ? 'shell--playing' : '')}>
     <header className="topbar">
-      <a className="back" href="https://balagan.live/games">← Balagan</a>
+      <a className="back" href="https://balagan.live/#solo">← Balagan</a>
       <span className="bar-game">Echo Deep</span>
       {inGame
         ? <button className="stop" type="button" onClick={() => steer(0)} aria-pressed={aim === 0}>■ Stop</button>

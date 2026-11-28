@@ -113,7 +113,7 @@ function fishArt(ctx: CanvasRenderingContext2D, fish: Fish, time: number, highli
   ctx.restore();
 }
 
-function wallArt(ctx: CanvasRenderingContext2D, seed: number, top: number, bottom: number, left: number, right: number, side: 'left' | 'right') {
+function wallArt(ctx: CanvasRenderingContext2D, seed: number, model: number, top: number, bottom: number, left: number, right: number, side: 'left' | 'right') {
   const start = Math.floor(top / 20) * 20;
   const end = bottom + 24;
   const sign = side === 'left' ? -1 : 1;
@@ -123,7 +123,7 @@ function wallArt(ctx: CanvasRenderingContext2D, seed: number, top: number, botto
   rock.addColorStop(1, side === 'left' ? '#1b4143' : '#0b2028');
   ctx.beginPath();
   ctx.moveTo(edge, start);
-  for (let y = start; y < end; y += 20) ctx.lineTo(trench(seed, y)[side], y);
+  for (let y = start; y < end; y += 20) ctx.lineTo(trench(seed, y, model)[side], y);
   ctx.lineTo(edge, end); ctx.closePath();
   ctx.fillStyle = rock; ctx.fill();
   ctx.save();
@@ -131,7 +131,7 @@ function wallArt(ctx: CanvasRenderingContext2D, seed: number, top: number, botto
   for (let y = Math.floor(top / 43) * 43; y <= bottom + 100; y += 43) {
     const marker = Math.floor(y / 43);
     const r = hash(seed, marker * 535 + sign);
-    const origin = trench(seed, y)[side];
+    const origin = trench(seed, y, model)[side];
     const a = origin + sign * (15 + r * 36);
     const b = origin + sign * (65 + r * 150);
     ctx.fillStyle = r > .58 ? '#234b4b' : r > .29 ? '#173239' : '#0d272f';
@@ -155,7 +155,7 @@ function wallArt(ctx: CanvasRenderingContext2D, seed: number, top: number, botto
   ctx.lineWidth = 1.5; ctx.strokeStyle = '#70a29880';
   ctx.beginPath();
   for (let y = start, first = true; y < end; y += 12, first = false) {
-    const x = trench(seed, y)[side];
+    const x = trench(seed, y, model)[side];
     if (first) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
@@ -195,8 +195,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, d
     ctx.fillStyle = i % 5 === 0 ? '#a5d5c86e' : '#8ebaac32';
     ellipse(ctx, x, y, .55 + g * 1.18, .55 + g * 1.18); ctx.fill();
   }
-  wallArt(ctx, dive.seed, top, bottom, left, right, 'left');
-  wallArt(ctx, dive.seed, top, bottom, left, right, 'right');
+  wallArt(ctx, dive.seed, dive.model ?? 1, top, bottom, left, right, 'left');
+  wallArt(ctx, dive.seed, dive.model ?? 1, top, bottom, left, right, 'right');
 
   const [dx, dy] = thrust[dive.heading];
   ctx.save();
@@ -214,7 +214,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, d
     ctx.strokeStyle = 'rgba(107,234,209,' + ((1 - ping / 20) * .72) + ')';
     ellipse(ctx, dive.sonarX, dive.sonarY, Math.max(2, ping * 17), Math.max(2, ping * 17)); ctx.stroke();
   }
-  for (const fish of nearby(dive.seed, top - 45, bottom + 45, dive.step)) {
+  for (const fish of nearby(dive.seed, top - 45, bottom + 45, dive.step, dive.model ?? 1)) {
     const distance = Math.hypot(fish.x - dive.x, fish.y - dive.y);
     const echo = Math.abs(Math.hypot(fish.x - dive.sonarX, fish.y - dive.sonarY) - ping * 17) < 52 && ping < 20;
     ctx.globalAlpha = echo ? 1 : Math.max(.47, 1 - distance / 670);
