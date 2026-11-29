@@ -1,6 +1,7 @@
 // The browser and the Worker replay the same fixed-rate submarine physics.
 export const frameMs = 100;
 export const batchSize = 10;
+export const repairSteps = 120_000 / frameMs;
 export const rewardSteps = 600_000 / frameMs;
 export const thrust = [
   [0, 0], [0, -1], [Math.SQRT1_2, -Math.SQRT1_2], [1, 0],
@@ -10,7 +11,7 @@ export const thrust = [
 const clearance = 22;
 const specimenGap = (model: number) => model === 1 ? 130 : 218;
 export type Dive = {
-  seed: number; model?: number; step: number; active: number; x: number; y: number;
+  seed: number; model?: number; step: number; active: number; repairProgress?: number; x: number; y: number;
   vx: number; vy: number; heading: number; hull: number; wall: boolean;
   hurt: number; sonar: number; sonarX: number; sonarY: number; deepest: number;
   still: number; discoveries: number[]; creatureContacts: number[];
@@ -68,7 +69,7 @@ export function nearby(seed: number, from: number, to: number, step: number, mod
 
 export function newDive(seed: number): Dive {
   return {
-    seed, model: 2, step: 0, active: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
+    seed, model: 2, step: 0, active: 0, repairProgress: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
     wall: false, hull: 100, hurt: -20, sonar: -65, sonarX: 0, sonarY: 148,
     deepest: 148, still: 0, discoveries: [], creatureContacts: [],
   };
@@ -133,8 +134,20 @@ export function advance(dive: Dive, input: number) {
   dive.deepest = Math.max(dive.deepest, dive.y);
   const moving = direction !== 0 && Math.hypot(dive.x - oldX, dive.y - oldY) > 2.8;
   const nearFrontier = dive.y > Math.max(190, dive.deepest - 420);
+  const previousActive = dive.active;
   if (moving && nearFrontier && dive.hull > 0) {
     dive.still = dive.y >= dive.deepest - 1 && dive.y > oldY ? 0 : dive.still + 1;
     if (dive.still <= 180) dive.active += 1;
+  }
+
+  // Recovered dives from before repairs were introduced begin at zero progress.
+  if (dive.hurt === dive.step || dive.hull >= 100) {
+    dive.repairProgress = 0;
+  } else if (dive.hull > 0 && dive.active > previousActive) {
+    dive.repairProgress = (dive.repairProgress ?? 0) + 1;
+    if (dive.repairProgress >= repairSteps) {
+      dive.hull = Math.min(100, dive.hull + 10);
+      dive.repairProgress = 0;
+    }
   }
 }

@@ -116,3 +116,6 @@ meter::-moz-meter-bar { background: #afd29b; }
   .intro h1 br { display: none; }
   .entry { margin: .65rem 0 .6rem; }
 }
+
+.repair-readout { margin-top: .18rem; color: #d0eadb; font: 700 .63rem/1.25 system-ui,sans-serif; white-space: nowrap; }
+.repair-readout span { font-variant-numeric: tabular-nums; }
