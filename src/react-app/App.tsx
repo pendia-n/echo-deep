@@ -315,7 +315,7 @@ function App() {
           <li>Tap the water, use the helm, or press arrow keys or WASD. One press sets your course.</li>
           <li>Tap Stop or press X to hold. Use Sonar or Space to spot and record creatures.</li>
           <li>Each separate wall strike takes 25% hull. Deeper creatures hit harder.</li>
-          <li>Recover 10% hull after two damage-free minutes of active navigation. Taking damage resets repairs.</li>
+          <li>Recover 10% hull after two damage-free minutes of active navigation. Stopping or taking damage resets repairs.</li>
           <li>Earn 5 tokens each time you finish 10 minutes of active navigation.</li>
         </ul>}
         {notice && <p className="message" role="status">{notice} {profile?.user && <a href="https://balagan.live/wallet">Open wallet</a>}</p>}
@@ -325,7 +325,7 @@ function App() {
           <div className="hull">
             <div className="readout"><span>HULL</span><strong>{hud.hull}%</strong></div>
             <meter aria-label="Hull integrity" min={0} max={100} value={hud.hull} low={35} high={75}/>
-            {hud.hull < 100 && <div className="repair-readout">{aim === 0 ? 'Repair paused' : 'Repair in'} <span>{duration(repairRemaining)}</span></div>}
+            {hud.hull < 100 && <div className="repair-readout">{aim === 0 ? 'Repair reset' : 'Repair in'} <span>{duration(repairRemaining)}</span></div>}
           </div>
           <div className="depth"><small>{zone}</small><strong>{depth.toLocaleString()} <span>m</span></strong></div>
           <div className="survival"><small>Next +5</small><strong>{duration(remaining)}</strong></div>

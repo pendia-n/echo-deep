@@ -138,16 +138,15 @@ export function advance(dive: Dive, input: number) {
   dive.deepest = Math.max(dive.deepest, dive.y);
   const moving = direction !== 0 && Math.hypot(dive.x - oldX, dive.y - oldY) > 2.8;
   const nearFrontier = dive.y > Math.max(190, dive.deepest - 420);
-  const previousActive = dive.active;
   if (moving && nearFrontier && dive.hull > 0) {
     dive.still = dive.y >= dive.deepest - 1 && dive.y > oldY ? 0 : dive.still + 1;
     if (dive.still <= 180) dive.active += 1;
   }
 
-  // Recovered dives from before repairs were introduced begin at zero progress.
-  if (dive.hurt === dive.step || dive.hull >= 100) {
+  // Repairs need uninterrupted navigation, independent of the reward frontier.
+  if (dive.hurt === dive.step || dive.hull >= 100 || direction === 0 || Math.hypot(dive.x - oldX, dive.y - oldY) <= .8) {
     dive.repairProgress = 0;
-  } else if (dive.hull > 0 && dive.active > previousActive) {
+  } else if (dive.hull > 0) {
     dive.repairProgress = (dive.repairProgress ?? 0) + 1;
     if (dive.repairProgress >= repairSteps) {
       dive.hull = Math.min(100, dive.hull + 10);

@@ -8,8 +8,6 @@ function damagedDive(hull = 75) {
 
 test('hull repair waits for two active minutes, repeats, and caps at full', () => {
   const dive = damagedDive();
-  advance(dive, 0);
-  assert.equal(dive.repairProgress, repairSteps - 2);
   advance(dive, 5);
   assert.equal(dive.hull, 75);
   advance(dive, 5);
@@ -21,6 +19,19 @@ test('hull repair waits for two active minutes, repeats, and caps at full', () =
   advance(almostFull, 5);
   assert.equal(almostFull.hull, 100);
   assert.equal(almostFull.repairProgress, 0);
+});
+
+test('parking clears repair progress and moving outside the reward frontier still repairs', () => {
+  const dive = damagedDive();
+  for (let frame = 0; frame < repairSteps; frame++) advance(dive, 0);
+  assert.equal(dive.hull, 75);
+  assert.equal(dive.repairProgress, 0);
+
+  dive.deepest = 1000;
+  dive.repairProgress = repairSteps - 1;
+  advance(dive, 5);
+  assert.equal(dive.active, 0);
+  assert.equal(dive.hull, 85);
 });
 
 test('a real wall strike resets repairs and a lethal hit cannot heal', () => {
