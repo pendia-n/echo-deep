@@ -9,7 +9,7 @@ type Bindings = {
 };
 type User = { id: string; username: string };
 type Run = {
-  id: string; dive: Dive; clock: number; paid: number; finished: boolean;
+  id: string; dive: Dive; clock: number; paid: number; earned?: number; finished: boolean;
 };
 const game = 'echo-deep';
 const hub = 'https://balagan.live';
@@ -56,7 +56,7 @@ function wallet(env: Bindings, path: string, data: object) {
 }
 
 function snapshot(run: Run | null, balance?: number) {
-  return { run: run && { id: run.id, dive: run.dive, finished: run.finished, paid: run.paid }, balance };
+  return { run: run && { id: run.id, dive: run.dive, finished: run.finished, paid: run.paid, earned: run.earned ?? run.paid * 10 }, balance };
 }
 
 export class DiveRoom extends DurableObject<Bindings> {
@@ -101,7 +101,7 @@ export class DiveRoom extends DurableObject<Bindings> {
         const seed = input.mode === 'daily'
           ? Math.floor(hash(0x9e3779b1, dayKey) * 0x100000000)
           : crypto.getRandomValues(new Uint32Array(1))[0];
-        run = { id: input.id, dive: newDive(seed), clock: Date.now(), paid: 0, finished: false };
+        run = { id: input.id, dive: newDive(seed), clock: Date.now(), paid: 0, earned: 0, finished: false };
         await storage.put({ run, ['launched:' + input.id]: true });
         return json(snapshot(run, balance));
       }
@@ -141,7 +141,9 @@ export class DiveRoom extends DurableObject<Bindings> {
       try {
         const response = await wallet(this.env, '/reward', { game, userId, runId: run.id, milestone: run.paid + 1 });
         if (!response.ok) break;
-        ({ balance } = await response.json<{ balance: number }>());
+        const reward = await response.json<{ balance: number; amount: number }>();
+        balance = reward.balance;
+        run.earned = (run.earned ?? run.paid * 10) + (reward.amount ?? 5);
         run.paid++;
         await this.ctx.storage.put('run', run);
       } catch {

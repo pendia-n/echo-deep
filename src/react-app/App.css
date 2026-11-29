@@ -119,3 +119,5 @@ meter::-moz-meter-bar { background: #afd29b; }
 
 .repair-readout { margin-top: .18rem; color: #d0eadb; font: 700 .63rem/1.25 system-ui,sans-serif; white-space: nowrap; }
 .repair-readout span { font-variant-numeric: tabular-nums; }
+
+.bar-game img { vertical-align: middle; border-radius: 5px; margin-right: 3px; }

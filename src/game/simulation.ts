@@ -46,8 +46,9 @@ export function creature(seed: number, id: number, step: number, model = 2) {
   const phase = hash(seed, id * 7 + 3) * 6.283;
   const size = 14 + tier * .46 + r * 15;
   const family = Math.floor(hash(seed, id * 7 + 4) * families.length);
-  const t = step / 10;
-  const y = base + Math.sin(t * .53 + phase) * (11 + r * 24);
+  const speed = model >= 3 ? 1 + 1.8 * (1 - Math.exp(-base / 3400)) : 1;
+  const t = step / 10 * speed;
+  const y = base + Math.sin(t * .53 + phase) * (model >= 3 ? 25 + r * 51 : 11 + r * 24);
   const wall = trench(seed, y, model);
   const fraction = .15 + r * .7 + Math.sin(t * (.55 + tier * .014) + phase) * (.12 + tier * .002);
   const x = wall.left + 18 + (wall.right - wall.left - 36) * Math.max(.06, Math.min(.94, fraction));
@@ -69,7 +70,7 @@ export function nearby(seed: number, from: number, to: number, step: number, mod
 
 export function newDive(seed: number): Dive {
   return {
-    seed, model: 2, step: 0, active: 0, repairProgress: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
+    seed, model: 3, step: 0, active: 0, repairProgress: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
     wall: false, hull: 100, hurt: -20, sonar: -65, sonarX: 0, sonarY: 148,
     deepest: 148, still: 0, discoveries: [], creatureContacts: [],
   };
@@ -85,13 +86,16 @@ export function advance(dive: Dive, input: number) {
     dive.sonarY = dive.y;
   }
   const [dx, dy] = thrust[direction];
+  const model = dive.model ?? 1;
+  const descent = Math.max(0, dive.y - 1600);
+  const topSpeed = model >= 3 ? 99 + 68 * (1 - Math.exp(-descent / 2200)) : 99;
+  const handling = model >= 3 ? .44 - .12 * (1 - Math.exp(-descent / 1900)) : .44;
   if (direction > 0) dive.heading = direction;
-  dive.vx += (dx * 99 - dive.vx) * .44;
-  dive.vy += (dy * 99 - dive.vy) * .44;
+  dive.vx += (dx * topSpeed - dive.vx) * handling;
+  dive.vy += (dy * topSpeed - dive.vy) * handling;
   const oldX = dive.x;
   const oldY = dive.y;
   dive.y = Math.max(28, dive.y + dive.vy / 10);
-  const model = dive.model ?? 1;
   const wall = trench(dive.seed, dive.y, model);
   const low = wall.left + clearance;
   const high = wall.right - clearance;

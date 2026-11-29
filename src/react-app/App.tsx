@@ -4,7 +4,7 @@ import { advance, batchSize, frameMs, newDive, rewardSteps, repairSteps, type Di
 import './App.css';
 
 type Profile = { user: { id: string; username: string } | null; balance?: number | null };
-type Run = { id: string; dive: Dive; finished: boolean; paid: number };
+type Run = { id: string; dive: Dive; finished: boolean; paid: number; earned?: number };
 type Payload = { run?: Run | null; balance?: number; error?: string };
 type Controls = {
   shown: Dive; run: Run | null; queue: number[]; direction: number; sonar: boolean;
@@ -127,7 +127,7 @@ function App() {
         const next = result.data.run;
         state.queue.splice(0, Math.min(state.queue.length, Math.max(0, next.dive.step - current.dive.step)));
         state.run = next;
-        setPaid(next.paid);
+        setPaid(next.earned ?? next.paid * 10);
         setNotice('');
         state.shown = structuredClone(next.dive);
         if (next.finished) {
@@ -235,7 +235,7 @@ function App() {
       steer(mode === 'resume' ? 0 : 5);
       camera.current = { x: next.dive.x, y: next.dive.y };
       setHud(state.shown);
-      setPaid(next.paid);
+      setPaid(next.earned ?? next.paid * 10);
       setSaved(null);
       setHelp(false);
       changeScreen('playing');
@@ -267,7 +267,7 @@ function App() {
       state.shown = state.run.dive;
       state.queue = [];
       setHud(state.run.dive);
-      setPaid(state.run.paid);
+      setPaid(state.run.earned ?? state.run.paid * 10);
       setSaved(null);
       setNotice('');
       changeScreen('results');
@@ -290,7 +290,7 @@ function App() {
   return <main className={'shell ' + (inGame ? 'shell--playing' : '')}>
     <header className="topbar">
       <a className="back" href="https://balagan.live/#solo">← Balagan</a>
-      <span className="bar-game">Echo Deep</span>
+      <span className="bar-game"><img src="/brand.svg" width="26" height="26" alt="" /> Echo Deep</span>
       {inGame
         ? <button className="stop" type="button" onClick={() => steer(0)} aria-pressed={aim === 0}>■ Stop</button>
         : profile?.user
@@ -303,7 +303,7 @@ function App() {
         <p className="eyebrow">Submarine survival</p>
         <h1>Echo <br />Deep</h1>
         <p className="deck">Take a light into the abyss. Follow the cliff’s bends, scan strange creatures, and keep your hull intact.</p>
-        <div className="entry"><span>Launch <strong>5 tokens</strong></span><span>Survive 10 active minutes <strong>+10</strong></span></div>
+        <div className="entry"><span>Launch <strong>5 tokens</strong></span><span>Survive 10 active minutes <strong>+5</strong></span></div>
         {profile?.user
           ? <div className="actions">
             <button className="primary" disabled={busy} type="button" onClick={() => void launch(saved ? 'resume' : 'random')}>{busy ? 'Connecting…' : saved ? 'Resume dive' : 'Launch dive'}</button>
@@ -316,7 +316,7 @@ function App() {
           <li>Tap Stop or press X to hold. Use Sonar or Space to spot and record creatures.</li>
           <li>Each separate wall strike takes 25% hull. Deeper creatures hit harder.</li>
           <li>Recover 10% hull after two damage-free minutes of active navigation. Taking damage resets repairs.</li>
-          <li>Earn 10 tokens each time you finish 10 minutes of active navigation.</li>
+          <li>Earn 5 tokens each time you finish 10 minutes of active navigation.</li>
         </ul>}
         {notice && <p className="message" role="status">{notice} {profile?.user && <a href="https://balagan.live/wallet">Open wallet</a>}</p>}
       </aside>}
@@ -328,7 +328,7 @@ function App() {
             {hud.hull < 100 && <div className="repair-readout">{aim === 0 ? 'Repair paused' : 'Repair in'} <span>{duration(repairRemaining)}</span></div>}
           </div>
           <div className="depth"><small>{zone}</small><strong>{depth.toLocaleString()} <span>m</span></strong></div>
-          <div className="survival"><small>Next +10</small><strong>{duration(remaining)}</strong></div>
+          <div className="survival"><small>Next +5</small><strong>{duration(remaining)}</strong></div>
         </div>
         <div className="flight-tools">
           <div className="control-note"><span>{aim === 0 ? 'HOLDING' : 'THRUST ON'}</span><span>{hud.discoveries.length} scanned</span></div>
@@ -349,7 +349,7 @@ function App() {
           <div><dt>Deepest</dt><dd>{furthest.toLocaleString()} m</dd></div>
           <div><dt>Active time</dt><dd>{duration(hud.active)}</dd></div>
           <div><dt>Scanned</dt><dd>{hud.discoveries.length}</dd></div>
-          <div><dt>Tokens earned</dt><dd>{paid * 10}</dd></div>
+          <div><dt>Tokens earned</dt><dd>{paid}</dd></div>
         </dl>
         <div className="actions"><button className="primary" type="button" onClick={() => changeScreen('harbor')}>Back to harbor</button></div>
       </aside>}
