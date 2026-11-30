@@ -295,7 +295,7 @@ function App() {
         ? <button className="stop" type="button" onClick={() => steer(0)} aria-pressed={aim === 0}>■ Stop</button>
         : profile?.user
           ? <a className="balance" href="https://balagan.live/wallet">{profile.balance ?? '–'} tokens</a>
-          : <a className="back sign-in" href="/auth/start">Sign in</a>}
+          : <a className="back sign-in" href="/auth/start" data-l10n="Sign in">Sign in</a>}
     </header>
     <section className="flight" aria-label="Echo Deep expedition">
       <canvas ref={canvas} onPointerDown={aimAt} aria-label="Underwater trench. During a dive, tap in any direction to steer." />
@@ -309,7 +309,7 @@ function App() {
             <button className="primary" disabled={busy} type="button" onClick={() => void launch(saved ? 'resume' : 'random')}>{busy ? 'Connecting…' : saved ? 'Resume dive' : 'Launch dive'}</button>
             {!saved && <button className="secondary" disabled={busy} type="button" onClick={() => void launch('daily')}>Daily trench</button>}
           </div>
-          : <div className="actions"><a className="primary" href="/auth/start">Sign in to dive</a><a className="secondary" href="/auth/start?action=register">Create account</a></div>}
+          : <div className="actions"><a className="primary" href="/auth/start">Sign in to dive</a><a className="secondary" href="/auth/start?action=register" data-l10n="Create account">Create account</a></div>}
         <button className="text-button" type="button" aria-expanded={help} onClick={() => setHelp(!help)}>How to play {help ? '−' : '+'}</button>
         {help && <ul className="help">
           <li>Tap the water, use the helm, or press arrow keys or WASD. One press sets your course.</li>
@@ -318,7 +318,7 @@ function App() {
           <li>Recover 10% hull after two damage-free minutes of active navigation. Stopping or taking damage resets repairs.</li>
           <li>Earn 5 tokens each time you finish 10 minutes of active navigation.</li>
         </ul>}
-        {notice && <p className="message" role="status">{notice} {profile?.user && <a href="https://balagan.live/wallet">Open wallet</a>}</p>}
+        {notice && <p className="message" role="status">{notice} {profile?.user && <a href="https://balagan.live/wallet" data-l10n="Open wallet">Open wallet</a>}</p>}
       </aside>}
       {inGame && <>
         <div className="instruments">
