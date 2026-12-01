@@ -1,3 +1,4 @@
+import type { createTrenchView } from '../game/trench-view';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { drawScene } from '../game/scene';
 import { advance, batchSize, frameMs, newDive, rewardSteps, repairSteps, type Dive } from '../game/simulation';
@@ -37,6 +38,11 @@ async function api<T>(path: string, data?: object) {
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const point = useRef({ x: 0, y: 0 });
+  const trenchCanvas = useRef<HTMLCanvasElement>(null);
+  const trenchView = useRef<ReturnType<typeof createTrenchView> | null>(null);
+  const viewMode = useRef<'chase' | 'pilot' | 'map'>('chase');
+  const [cameraMode, setCameraMode] = useState(viewMode.current);
+  const [trenchReady, setTrenchReady] = useState(false);
   const camera = useRef({ x: preview.x, y: preview.y });
   const control = useRef<Controls>({
     shown: structuredClone(preview), run: null, queue: [], direction: 5, sonar: false,
@@ -76,6 +82,22 @@ function App() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const target = trenchCanvas.current;
+    if (!target) return;
+    let active = true;
+    void import('../game/trench-view').then(({ createTrenchView }) => {
+      if (!active) return;
+      trenchView.current = createTrenchView(target);
+      setTrenchReady(true);
+    }).catch(() => {});
+    return () => { active = false; trenchView.current?.dispose(); trenchView.current = null; };
+  }, []);
+  const selectCamera = () => {
+    const next = cameraMode === 'pilot' ? 'chase' : 'pilot';
+    viewMode.current = next;
+    setCameraMode(next);
+  };
   useEffect(() => {
     const board = canvas.current;
     const ctx = board?.getContext('2d', { alpha: false });
@@ -179,7 +201,9 @@ function App() {
       const travel = 1 - Math.exp(-delta * .026);
       drawn.x += (dive.x - drawn.x) * travel;
       drawn.y += (dive.y - drawn.y) * travel;
-      if (width > 0 && height > 0) {
+      if (state.run && !state.run.finished && trenchView.current && viewMode.current !== 'map') {
+        trenchView.current.render(dive, drawn.x, drawn.y, viewMode.current === 'pilot', delta / 1000);
+      } else if (width > 0 && height > 0) {
         ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         point.current = drawScene(ctx, width, height, { ...dive, ...drawn }, view, now / 1000, Math.max(.68, Math.min(1.5, width / 580)));
       }
@@ -201,6 +225,14 @@ function App() {
   function aimAt(event: PointerEvent<HTMLCanvasElement>) {
     if (screen !== 'playing') return;
     const bounds = event.currentTarget.getBoundingClientRect();
+    if (trenchReady) {
+      const horizontal = (event.clientX - bounds.left) / bounds.width - .5;
+      const vertical = (event.clientY - bounds.top) / bounds.height - .65;
+      const heading = control.current.shown.heading;
+      const turn = Math.abs(horizontal)<.15 ? (vertical>.19?4:0) : horizontal>0?-1:1;
+      steer(1 + (heading-1+turn+8)%8);
+      return;
+    }
     const x = event.clientX - bounds.left - point.current.x;
     const y = event.clientY - bounds.top - point.current.y;
     if (Math.hypot(x, y) < 26) return;
@@ -298,7 +330,8 @@ function App() {
           : <a className="back sign-in" href="/auth/start" data-l10n="Sign in">Sign in</a>}
     </header>
     <section className="flight" aria-label="Echo Deep expedition">
-      <canvas ref={canvas} onPointerDown={aimAt} aria-label="Underwater trench. During a dive, tap in any direction to steer." />
+      <canvas ref={trenchCanvas} className={inGame&&trenchReady ? 'trench-webgl trench-visible' : 'trench-webgl'} onPointerDown={aimAt} aria-label="Three-dimensional trench" />
+      <canvas ref={canvas} style={{ visibility: inGame&&trenchReady ? 'hidden' : 'visible' }} onPointerDown={aimAt} aria-label="Underwater trench. During a dive, tap in any direction to steer." />
       {screen === 'harbor' && <aside className="intro">
         <p className="eyebrow">Submarine survival</p>
         <h1>Echo <br />Deep</h1>
@@ -336,6 +369,7 @@ function App() {
             {directions.map(dir => <button key={dir.code} type="button" aria-label={dir.label} aria-pressed={aim === dir.code} onClick={() => steer(dir.code)}>{dir.icon}</button>)}
           </div>
           <div className="flight-actions">
+            {trenchReady && <button className="text-button" type="button" onClick={selectCamera}>{cameraMode==='pilot'?'Chase view':'Pilot view'}</button>}
             <button className="sonar" type="button" onClick={() => { control.current.sonar = true; }} disabled={hud.step - hud.sonar < 34}>◉ Sonar</button>
             <button className="text-button" type="button" onClick={() => void end()} disabled={busy}>End dive</button>
           </div>
