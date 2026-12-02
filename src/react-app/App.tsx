@@ -198,7 +198,7 @@ function App() {
       view.x += (dive.x - view.x) * smoothing;
       view.y += (dive.y - view.y) * smoothing;
       if (Math.hypot(dive.x - drawn.x, dive.y - drawn.y) > 130) drawn = { x: dive.x, y: dive.y };
-      const travel = 1 - Math.exp(-delta * .026);
+      const travel = 1 - Math.exp(-delta * .045);
       drawn.x += (dive.x - drawn.x) * travel;
       drawn.y += (dive.y - drawn.y) * travel;
       if (state.run && trenchView.current && viewMode.current !== 'map') {

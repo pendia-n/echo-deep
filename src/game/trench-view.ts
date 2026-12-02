@@ -139,7 +139,19 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const dustPositions = new Float32Array(400 * 3);
   const dustGeometry = new T.BufferGeometry();
   dustGeometry.setAttribute('position', new T.BufferAttribute(dustPositions, 3));
-  const dust = new T.Points(dustGeometry, new T.PointsMaterial({color:0x9ac4b2,size:.075,transparent:true,opacity:.65,depthWrite:false}));
+  const dustSprite = document.createElement('canvas');
+  dustSprite.width = dustSprite.height = 32;
+  const dustContext = dustSprite.getContext('2d')!;
+  const fade = dustContext.createRadialGradient(16, 16, 1, 16, 16, 16);
+  fade.addColorStop(0, 'rgba(255,255,255,1)');
+  fade.addColorStop(.42, 'rgba(255,255,255,.55)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  dustContext.fillStyle = fade;
+  dustContext.fillRect(0, 0, 32, 32);
+  const dust = new T.Points(dustGeometry, new T.PointsMaterial({
+    color: 0x9ac4b2, map: new T.CanvasTexture(dustSprite),
+    size: .13, transparent: true, opacity: .65, depthWrite: false,
+  }));
   dust.frustumCulled = false; scene.add(dust);
   const ring = new T.Mesh(new T.TorusGeometry(1,.018,5,72),new T.MeshBasicMaterial({ color:0x89ffe6,transparent:true,depthWrite:false }));
   ring.rotation.x=Math.PI/2;scene.add(ring);
