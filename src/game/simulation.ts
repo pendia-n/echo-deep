@@ -89,7 +89,7 @@ export function advance(dive: Dive, input: number) {
   const model = dive.model ?? 1;
   const descent = Math.max(0, dive.y - 1600);
   const topSpeed = model >= 3 ? 99 + 68 * (1 - Math.exp(-descent / 2200)) : 99;
-  const handling = model >= 3 ? .44 - .12 * (1 - Math.exp(-descent / 1900)) : .44;
+  const handling = model >= 3 ? .58 - .06 * (1 - Math.exp(-descent / 1900)) : .58;
   if (direction > 0) dive.heading = direction;
   dive.vx += (dx * topSpeed - dive.vx) * handling;
   dive.vy += (dy * topSpeed - dive.vy) * handling;

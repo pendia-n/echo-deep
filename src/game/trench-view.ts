@@ -1,30 +1,39 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Dive, hash, nearby, trench, thrust } from './simulation';
 
 const scale = .055;
 const segment = 45;
 const count = 36;
 const strata = [-8, -4.5, -2.2, 0, 2.8, 6, 10];
-const fogColor = 0x092332;
+const fogColor = 0x061f2c;
 
 export function createTrenchView(canvas: HTMLCanvasElement) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3;
+  renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
-  scene.fog = new T.FogExp2(fogColor, .027);
+  scene.fog = new T.FogExp2(fogColor, .021);
   const camera = new T.PerspectiveCamera(63, 1, .07, 130);
   const focus = new T.Vector3(), target = new T.Vector3(), rig = new T.Vector3();
-  scene.add(new T.HemisphereLight(0x72c6cd, 0x221f34, 2.25));
+  scene.add(new T.HemisphereLight(0x82bbc1, 0x07121e, 1.6));
+  const rim = new T.DirectionalLight(0x65b9d1, 2.8);rim.position.set(-5,12,8);scene.add(rim);
   const beam = new T.SpotLight(0xffebbe, 260, 58, .48, .64, 1.55);
   const beamSpot = new T.Object3D();
   beam.target = beamSpot;
   scene.add(beam, beamSpot);
 
   const vertexCount = count * strata.length;
-  const rock = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, side: T.DoubleSide });
+  const rock = new T.MeshStandardMaterial({ vertexColors: true, roughness: .83, side: T.DoubleSide });
+  rock.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vRock;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock=position;');
+    shader.fragmentShader='varying vec3 vRock;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float strata=sin(vRock.y*3.1+sin(vRock.z*2.7)*.7+sin(vRock.x*4.)*.4);
+      float pores=sin(vRock.x*51.)*sin(vRock.z*47.)*sin(vRock.y*31.);
+      diffuseColor.rgb*=.91+.065*strata+.035*pores;`);
+  };
   const color = new T.Color();
   const cliffs = [-1, 1].map(side => {
     const geometry = new T.BufferGeometry();
@@ -43,13 +52,13 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
     scene.add(mesh);
     return { side, geometry, points, colors };
   });
-  const hull = new T.MeshStandardMaterial({ color: 0xbb7840, metalness: .61, roughness: .32 });
+  const hull = new T.MeshStandardMaterial({ color: 0xf2bd61, metalness: .12, roughness: .37, emissive:0x7d4d11,emissiveIntensity:.23 });
   const trim = new T.MeshStandardMaterial({ color: 0x453747, metalness: .69, roughness: .39 });
   const windowMat = new T.MeshStandardMaterial({ color: 0x8dd3cc, emissive: 0x34615b, roughness: .22 });
   const rover = new T.Group();
   scene.add(rover);
   function sphere(parent: T.Group, mat: T.Material, x: number, y: number, z: number, a: number, b: number, c: number) {
-    const part = new T.Mesh(new T.SphereGeometry(1, 14, 8), mat);
+    const part = new T.Mesh(new T.SphereGeometry(1, 32, 20), mat);
     part.position.set(x, y, z); part.scale.set(a, b, c); parent.add(part);
     return part;
   }
@@ -63,20 +72,63 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
     rail.position.set(side * .56, -.41, 0); rail.rotation.x = Math.PI / 2; rover.add(rail);
   }
 
+  const porthole = new T.Mesh(new T.TorusGeometry(.36,.055,10,40),trim);
+  porthole.position.set(0,.19,-1.34);rover.add(porthole);
+  const turbineMaterial=new T.MeshStandardMaterial({color:0x173b4c,metalness:.6,roughness:.31});
+  for(const side of [-1,1]){
+    const propeller=new T.Group();propeller.position.set(side*.76,-.13,1.12);
+    for(let i=0;i<4;i++){
+      const blade=sphere(propeller,turbineMaterial,Math.cos(i*Math.PI/2)*.10,Math.sin(i*Math.PI/2)*.10,0,.15,.045,.04);
+      blade.rotation.z=i*Math.PI/2;
+    }
+    rover.add(propeller);propeller.name='propeller';
+    const fin=new T.Shape();fin.moveTo(0,0);fin.quadraticCurveTo(.47,.16,.53,.60);fin.quadraticCurveTo(.13,.41,0,.34);
+    const geometry=new T.ExtrudeGeometry(fin,{depth:.045,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.025,bevelThickness:.025});
+    const stabilizer=new T.Mesh(geometry,hull);stabilizer.position.set(side*.45,.0,.76);stabilizer.scale.x=side;stabilizer.rotation.x=Math.PI/2;rover.add(stabilizer);
+  }
+  // The world uses actual downward Y. X remains the simulation's lateral axis.
+  const backgroundGlow=new T.PointLight(0x276d88,90,45,2);scene.add(backgroundGlow);
+  const frontLight=new T.PointLight(0xffe6b7,45,19,1.3);scene.add(frontLight);
+  const branches:T.BufferGeometry[]=[];
+  for(let i=0;i<7;i++){
+    const geometry=new T.CylinderGeometry(.025,.055,.6,6),axis=new T.Vector3(Math.sin(i*2.4)*.5,1,Math.cos(i*2.4)*.5).normalize();
+    geometry.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis));
+    geometry.translate(axis.x*.25,axis.y*.25+(i%3)*.10,axis.z*.25);branches.push(geometry);
+  }
+  const coralGeometry=mergeGeometries(branches);branches.forEach(geometry=>geometry.dispose());
+  const corals=new T.InstancedMesh(coralGeometry,new T.MeshStandardMaterial({color:0x82bbc1,emissive:0x164959,emissiveIntensity:.65,roughness:.6}),160);
+  corals.frustumCulled=false;scene.add(corals);
+  const coralPose=new T.Object3D();
   const species = Array.from({ length: 6 }, (_, index) => {
     const swarm = new T.Group();
     const shell = new T.MeshStandardMaterial({
       color: new T.Color().setHSL([.49,.12,.76,.38,.91,.06][index], .63, .42),
       emissive: new T.Color().setHSL([.49,.12,.76,.38,.91,.06][index], .8, .18), emissiveIntensity: .7, roughness: .46,
     });
-    sphere(swarm, shell, 0, .18, 0, index === 3 ? 1.4 : .71, index === 3 ? .13 : .4, index === 2 ? 1.2 : .68);
     const limbs: T.Mesh[] = [];
-    for(let i=0;i<5;i++){
-      const side=i%2?1:-1;
-      const limb=sphere(swarm,shell,side*(.21+i*.13),-.09,(i-2)*.24,.075,index===0?.73:.13,index===0?.085:.63);
-      limbs.push(limb);
+    if(index===0){
+      const bell=new T.Mesh(new T.LatheGeometry([new T.Vector2(0,.68),new T.Vector2(.29,.64),new T.Vector2(.62,.44),new T.Vector2(.77,.08),new T.Vector2(.72,-.03),new T.Vector2(.60,.015)],40),shell);swarm.add(bell);
+      for(let j=0;j<7;j++){
+        const angle=j*Math.PI*2/7;
+        const curve=new T.CatmullRomCurve3(Array.from({length:8},(_,k)=>new T.Vector3(Math.cos(angle)*(.48+Math.sin(k*.7)*.12),-.02-k*.19,Math.sin(angle)*(.48+Math.sin(k*.8)*.12))));
+        const tendril=new T.Mesh(new T.TubeGeometry(curve,16,.025,5,false),windowMat);swarm.add(tendril);limbs.push(tendril);
+      }
+    }else if(index===3){
+      sphere(swarm,shell,0,.03,0,.42,.18,.79);
+      const wing=new T.Shape();wing.moveTo(0,-.55);wing.bezierCurveTo(.8,-.4,1.8,.4,1.7,.58);wing.bezierCurveTo(.73,.65,.29,.31,0,.68);wing.closePath();
+      for(const side of [-1,1]){
+        const mesh=new T.Mesh(new T.ExtrudeGeometry(wing,{depth:.045,bevelEnabled:true,bevelSize:.04,bevelThickness:.03,bevelSegments:2,curveSegments:12}),shell);mesh.rotation.x=-Math.PI/2;mesh.scale.x=side;swarm.add(mesh);limbs.push(mesh);
+      }
+      const tail=new T.CatmullRomCurve3([new T.Vector3(0,0,.5),new T.Vector3(.13,0,1.2),new T.Vector3(.29,.04,1.8)]);swarm.add(new T.Mesh(new T.TubeGeometry(tail,20,.035,6,false),shell));
+    }else{
+      sphere(swarm,shell,0,.18,0,.46,.37,index===2?1.25:.85);
+      const fin=new T.Shape();fin.moveTo(0,0);fin.quadraticCurveTo(.58,-.44,.68,0);fin.quadraticCurveTo(.58,.44,0,0);
+      for(const side of [-1,1]){
+        const paddle=new T.Mesh(new T.ExtrudeGeometry(fin,{depth:.035,bevelEnabled:true,bevelSize:.025,bevelThickness:.02,bevelSegments:2}),shell);paddle.position.set(side*.34,.13,.2);paddle.rotation.y=side*Math.PI/2;swarm.add(paddle);limbs.push(paddle);
+      }
+      const tail=sphere(swarm,shell,0,.18,.92,.44,.28,.08);limbs.push(tail);
     }
-    for (const side of [-1,1]) sphere(swarm, windowMat, side*.24, .26, -.56, .075, .075, .08);
+    for (const side of [-1,1]) sphere(swarm,windowMat,side*.21,.28,-.54,.065,.09,.08);
     return { swarm, limbs };
   });
   const school = Array.from({ length: 13 }, () => {
@@ -92,7 +144,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const ring = new T.Mesh(new T.TorusGeometry(1,.018,5,72),new T.MeshBasicMaterial({ color:0x89ffe6,transparent:true,depthWrite:false }));
   ring.rotation.x=Math.PI/2;scene.add(ring);
 
-  let stamp = '', oldRun = -1, heading = Math.PI, initialized = false;
+  let stamp = '', oldRun = -1, initialized = false;
   function fit() {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
@@ -115,9 +167,9 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
               const k = (i * strata.length + j) * 3, n = hash(dive.seed, (start+i)*17+j+cliff.side*7);
               const rockX=cliff.side<0?walls.left:walls.right;
               cliff.points[k]=rockX*scale+cliff.side*(Math.abs(strata[j])*.31+(n-.45)*.55);
-              cliff.points[k+1]=strata[j]+(n-.5)*.49;
-              cliff.points[k+2]=-depth*scale+(j%2?.28:-.24);
-              color.setHSL(.49+n*.052, .23+n*.24, .19+n*.17+j*.009);
+              cliff.points[k+1]=-depth*scale+(j%2?.13:-.11);
+              cliff.points[k+2]=strata[j]+(n-.5)*.49;
+              color.setHSL(.53+n*.045, .28+n*.19, .12+n*.13+j*.006);
               color.toArray(cliff.colors,k);
             }
           }
@@ -129,32 +181,40 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           const depth=(start+hash(dive.seed,chunk*501+i*3)*count)*segment;
           const walls=trench(dive.seed,depth,dive.model);
           dustPositions[i*3]=(walls.left+hash(dive.seed,i*3+4)*(walls.right-walls.left))*scale;
-          dustPositions[i*3+1]=(hash(dive.seed,i*3+5)-.5)*15;
-          dustPositions[i*3+2]=-depth*scale;
+          dustPositions[i*3+1]=-depth*scale;
+          dustPositions[i*3+2]=(hash(dive.seed,i*3+5)-.5)*15;
         }
         dustGeometry.attributes.position.needsUpdate=true;
+        for(let i=0;i<160;i++){
+          const depth=(start+hash(dive.seed,i*7+chunk*19)*count)*segment;
+          const walls=trench(dive.seed,depth,dive.model),side=i%2?1:-1;
+          coralPose.position.set((side<0?walls.left:walls.right)*scale,-depth*scale,(hash(dive.seed,i+61)-.5)*9);
+          coralPose.rotation.set(0,0,side*(.4+hash(dive.seed,i)*1.1));
+          coralPose.scale.setScalar(.4+hash(dive.seed,i*3)*1.5);coralPose.updateMatrix();corals.setMatrixAt(i,coralPose.matrix);
+        }
+        corals.instanceMatrix.needsUpdate=true;
       }
       const [dx,dy]=thrust[dive.heading];
-      const nextHeading=Math.atan2(-dx,dy);
       const reset=!initialized||oldRun!==dive.seed;
       initialized=true;oldRun=dive.seed;
-      heading=reset?nextHeading:heading+Math.atan2(Math.sin(nextHeading-heading),Math.cos(nextHeading-heading))*(1-Math.exp(-7*dt));
-      focus.set(x*scale,0,-y*scale);
+      focus.set(x*scale,-y*scale,0);
       rover.position.copy(focus);
-      rover.rotation.y=heading;rover.rotation.z=-dive.vx*.0019;
+      const pitch=Math.atan2(dy,Math.max(.35,Math.abs(dx)))*.62;
+      rover.rotation.set(-pitch*.38,Math.PI+.48+dx*.32,-dx*.24);rover.scale.setScalar(1.15);
       rover.visible=!firstPerson;
-      const forwardX=-Math.sin(heading), forwardZ=-Math.cos(heading);
-      const cameraX=firstPerson?focus.x+forwardX*.65:focus.x-forwardX*6.7;
-      const cameraZ=firstPerson?focus.z+forwardZ*.65:focus.z-forwardZ*6.7;
-      rig.set(cameraX,firstPerson?.28:4.7,cameraZ);
+      for(const part of rover.children)if(part.name==='propeller')part.rotation.z+=dt*14;
+      // A stable vertical frame keeps descent readable during lateral steering.
+      rig.set(focus.x+(firstPerson?0:4.6),focus.y+(firstPerson?.35:3.1),firstPerson?1.0:9.6);
       if(reset||camera.position.distanceTo(rig)>40)camera.position.copy(rig);
-      else camera.position.lerp(rig,1-Math.exp(-(firstPerson?20:8)*dt));
-      target.set(focus.x+forwardX*(firstPerson?12:5), firstPerson?.10:-1.6, focus.z+forwardZ*(firstPerson?12:5));
+      else camera.position.lerp(rig,1-Math.exp(-12*dt));
+      target.set(focus.x+dx*1.1,focus.y-(firstPerson?6.5:3.0),firstPerson?-2.8:0);
       camera.lookAt(target);
-      beam.position.set(focus.x,.44,focus.z);beamSpot.position.copy(target);
+      beam.position.set(focus.x,focus.y+.2,1.3);beamSpot.position.set(focus.x+dx*2,focus.y-12,-1);
+      backgroundGlow.position.set(focus.x,focus.y+13,-7);
+      frontLight.position.set(focus.x+3,focus.y+3,5);
       const scanAge=dive.step-dive.sonar;
       ring.visible=scanAge>=0&&scanAge<13;
-      ring.position.set(dive.sonarX*scale,.06,-dive.sonarY*scale); ring.scale.setScalar(1+scanAge*1.3);
+      ring.rotation.x=0;ring.position.set(dive.sonarX*scale,-dive.sonarY*scale,.06); ring.scale.setScalar(1+scanAge*1.3);
       ring.material.opacity=Math.max(0, .85-scanAge*.055);
       const found=nearby(dive.seed,y-620,y+620,dive.step,dive.model);
       school.forEach((variants,i)=>{
@@ -162,10 +222,10 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
         variants.forEach((model,species)=>{
           model.visible=fish?.family===species;
           if(!model.visible || !fish)return;
-          model.position.set(fish.x*scale,Math.sin(dive.step*.11+fish.phase)*.24,-fish.y*scale);
-          model.rotation.y=fish.facing*Math.PI*.5;
+          model.position.set(fish.x*scale,-fish.y*scale,Math.sin(dive.step*.11+fish.phase)*.24);
+          model.rotation.set(.15*Math.sin(dive.step*.12+fish.phase),fish.facing*Math.PI*.5,Math.sin(dive.step*.08+fish.phase)*.16);
           model.scale.setScalar(fish.size*scale);
-          for(let k=1;k<6;k++)model.children[k].rotation.x=Math.sin(dive.step*.26+fish.phase+k*.9)*.37;
+          for(let k=1;k<Math.min(6,model.children.length);k++)model.children[k].rotation.z=Math.sin(dive.step*.20+fish.phase+k*.9)*.10;
         });
       });
       renderer.render(scene,camera);

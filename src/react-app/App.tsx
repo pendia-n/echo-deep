@@ -201,7 +201,7 @@ function App() {
       const travel = 1 - Math.exp(-delta * .026);
       drawn.x += (dive.x - drawn.x) * travel;
       drawn.y += (dive.y - drawn.y) * travel;
-      if (state.run && !state.run.finished && trenchView.current && viewMode.current !== 'map') {
+      if (state.run && trenchView.current && viewMode.current !== 'map') {
         trenchView.current.render(dive, drawn.x, drawn.y, viewMode.current === 'pilot', delta / 1000);
       } else if (width > 0 && height > 0) {
         ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -227,10 +227,10 @@ function App() {
     const bounds = event.currentTarget.getBoundingClientRect();
     if (trenchReady) {
       const horizontal = (event.clientX - bounds.left) / bounds.width - .5;
-      const vertical = (event.clientY - bounds.top) / bounds.height - .65;
-      const heading = control.current.shown.heading;
-      const turn = Math.abs(horizontal)<.15 ? (vertical>.19?4:0) : horizontal>0?-1:1;
-      steer(1 + (heading-1+turn+8)%8);
+      const vertical = (event.clientY - bounds.top) / bounds.height - .35;
+      if(Math.abs(horizontal)<.12&&Math.abs(vertical)<.10){steer(0);return;}
+      const octant=Math.round(Math.atan2(horizontal,-vertical)/(Math.PI/4));
+      steer(1+(octant+8)%8);
       return;
     }
     const x = event.clientX - bounds.left - point.current.x;
@@ -330,8 +330,8 @@ function App() {
           : <a className="back sign-in" href="/auth/start" data-l10n="Sign in">Sign in</a>}
     </header>
     <section className="flight" aria-label="Echo Deep expedition">
-      <canvas ref={trenchCanvas} className={inGame&&trenchReady ? 'trench-webgl trench-visible' : 'trench-webgl'} onPointerDown={aimAt} aria-label="Three-dimensional trench" />
-      <canvas ref={canvas} style={{ visibility: inGame&&trenchReady ? 'hidden' : 'visible' }} onPointerDown={aimAt} aria-label="Underwater trench. During a dive, tap in any direction to steer." />
+      <canvas ref={trenchCanvas} className={Boolean(control.current.run)&&trenchReady&&cameraMode!=='map' ? 'trench-webgl trench-visible' : 'trench-webgl'} onPointerDown={aimAt} aria-label="Three-dimensional trench" />
+      <canvas ref={canvas} style={{ visibility: trenchReady&&control.current.run&&viewMode.current!=='map' ? 'hidden' : 'visible' }} onPointerDown={aimAt} aria-label="Underwater trench. During a dive, tap in any direction to steer." />
       {screen === 'harbor' && <aside className="intro">
         <p className="eyebrow">Submarine survival</p>
         <h1>Echo <br />Deep</h1>
@@ -366,7 +366,7 @@ function App() {
         <div className="flight-tools">
           <div className="control-note"><span>{aim === 0 ? 'HOLDING' : 'THRUST ON'}</span><span>{hud.discoveries.length} scanned</span></div>
           <div className="helm">
-            {directions.map(dir => <button key={dir.code} type="button" aria-label={dir.label} aria-pressed={aim === dir.code} onClick={() => steer(dir.code)}>{dir.icon}</button>)}
+            {directions.map(dir => <button key={dir.code} type="button" aria-label={dir.label} aria-pressed={aim === dir.code} onPointerDown={event=>{event.preventDefault();steer(dir.code);}} onClick={event=>{if(event.detail===0)steer(dir.code);}}>{dir.icon}</button>)}
           </div>
           <div className="flight-actions">
             {trenchReady && <button className="text-button" type="button" onClick={selectCamera}>{cameraMode==='pilot'?'Chase view':'Pilot view'}</button>}
