@@ -102,6 +102,10 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   // The world uses actual downward Y. X remains the simulation's lateral axis.
   const backgroundGlow=new T.PointLight(0x276d88,90,45,2);scene.add(backgroundGlow);
   const frontLight=new T.PointLight(0xffe6b7,45,19,1.3);scene.add(frontLight);
+  const wallLights=[-1,1].map(side=>{const light=new T.PointLight(0x64c9c5,58,34,2);scene.add(light);return {side,light};});
+  const shaftGeometry=new T.CylinderGeometry(.14,3.2,28,18,1,true);
+  const shaftMaterial=new T.MeshBasicMaterial({color:0x8be9d8,transparent:true,opacity:.055,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
+  const shafts=[-7,0,7].map((offset,index)=>{const shaft=new T.Mesh(shaftGeometry,shaftMaterial.clone());shaft.material.opacity=index===1?.035:.055;scene.add(shaft);return {offset,shaft};});
   const branches:T.BufferGeometry[]=[];
   for(let i=0;i<7;i++){
     const geometry=new T.CylinderGeometry(.025,.055,.6,6),axis=new T.Vector3(Math.sin(i*2.4)*.5,1,Math.cos(i*2.4)*.5).normalize();
@@ -111,6 +115,9 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const coralGeometry=mergeGeometries(branches);branches.forEach(geometry=>geometry.dispose());
   const corals=new T.InstancedMesh(coralGeometry,new T.MeshStandardMaterial({color:0x82bbc1,emissive:0x164959,emissiveIntensity:.65,roughness:.6}),160);
   corals.frustumCulled=false;scene.add(corals);
+  const outcropMaterial=new T.MeshStandardMaterial({color:0xffffff,flatShading:true,roughness:.92});
+  const outcrops=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),outcropMaterial,120);
+  outcrops.frustumCulled=false;scene.add(outcrops);
   const coralPose=new T.Object3D();
   const rockA=new T.Vector3(),rockB=new T.Vector3(),rockC=new T.Vector3();
   const coralNormal=new T.Vector3(),coralEdge=new T.Vector3(),coralUp=new T.Vector3(0,1,0);
@@ -227,6 +234,22 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           dustPositions[i*3+2]=(hash(dive.seed,i*3+5)-.5)*15;
         }
         dustGeometry.attributes.position.needsUpdate=true;
+        for(let i=0;i<120;i++){
+          const group=Math.floor(i/6);
+          const row=start+Math.floor(group*(count-2)/20);
+          const side=i%2===0?-1:1;
+          const depth=(row+hash(dive.seed,chunk*809+i*5)*.8)*segment;
+          const walls=trench(dive.seed,depth,dive.model);
+          const centerZ=(hash(dive.seed,chunk*827+group*37)-.5)*15;
+          const scaleRock=.42+hash(dive.seed,chunk*811+i*7)*1.25;
+          coralPose.position.set((side<0?walls.left:walls.right)*scale-side*(.42+scaleRock*.18),-depth*scale,centerZ+(hash(dive.seed,chunk*821+i*11)-.5)*3.2);
+          coralPose.rotation.set(hash(dive.seed,i*13)*.7,hash(dive.seed,i*17)*6.28,hash(dive.seed,i*19)*.7);
+          coralPose.scale.set(scaleRock,scaleRock*(.62+hash(dive.seed,i*23)*.7),scaleRock);
+          coralPose.updateMatrix();outcrops.setMatrixAt(i,coralPose.matrix);
+          color.setHSL(.49+hash(dive.seed,i*29)*.08,.34,.30+hash(dive.seed,i*31)*.17);outcrops.setColorAt(i,color);
+        }
+        outcrops.instanceMatrix.needsUpdate=true;
+        if(outcrops.instanceColor)outcrops.instanceColor.needsUpdate=true;
         for(let i=0;i<160;i++){
           const group=Math.floor(i/5);
           const worldRow=start+Math.floor(group*(count-2)/32);
@@ -244,7 +267,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           coralPose.position.copy(rockA).multiplyScalar(1-along-across)
             .addScaledVector(rockB,along).addScaledVector(rockC,across).addScaledVector(coralNormal,.04);
           coralPose.quaternion.setFromUnitVectors(coralUp,coralNormal);
-          coralPose.scale.setScalar(.52+hash(dive.seed,worldRow*53+i%5)*1.12);
+          coralPose.scale.setScalar(.92+hash(dive.seed,worldRow*53+i%5)*1.36);
           coralPose.updateMatrix();
           corals.setMatrixAt(i,coralPose.matrix);
         }
@@ -269,6 +292,8 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
       beam.position.set(focus.x,focus.y+.2,1.3);beamSpot.position.set(focus.x+dx*2,focus.y-12,-1);
       backgroundGlow.position.set(focus.x,focus.y+13,-7);
       frontLight.position.set(focus.x+3,focus.y+3,5);
+      wallLights.forEach(({side,light})=>light.position.set(focus.x+side*13,focus.y-2,1.5));
+      shafts.forEach(({offset,shaft})=>shaft.position.set(focus.x+offset,focus.y-23,-4.5));
       const scanAge=(dive.step-dive.sonar)*diveTickScale(dive.model);
       ring.visible=scanAge>=0&&scanAge<13;
       ring.rotation.x=0;ring.position.set(dive.sonarX*scale,-dive.sonarY*scale,.06); ring.scale.setScalar(1+scanAge*1.3);

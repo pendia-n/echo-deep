@@ -104,7 +104,7 @@ export function advance(dive: Dive, input: number) {
   const [dx, dy] = thrust[direction];
   const descent = Math.max(0, dive.y - 1600);
   const topSpeed = model >= 3 ? 99 + 68 * (1 - Math.exp(-descent / 2200)) : 99;
-  const handling = model >= 3 ? .58 - .06 * (1 - Math.exp(-descent / 1900)) : .58;
+  const handling = model >= 3 ? .84 - .08 * (1 - Math.exp(-descent / 1900)) : .58;
   if (direction > 0) dive.heading = direction;
   const response = model >= 4 ? 1 - (1 - handling) ** tickScale : handling;
   dive.vx += (dx * topSpeed - dive.vx) * response;

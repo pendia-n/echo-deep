@@ -324,7 +324,7 @@ function App() {
   return <main className={'shell ' + (inGame ? 'shell--playing' : '')}>
     <header className="topbar">
       <a className="back" href="https://balagan.live/#solo">← Balagan</a>
-      <span className="bar-game"><img src="/brand.svg" width="26" height="26" alt="" /> Echo Deep</span>
+      <span className="bar-game"><img src="/echo.svg" width="26" height="26" alt="" /> Echo Deep</span>
       {inGame
         ? <button className="stop" type="button" onClick={() => steer(0)} aria-pressed={aim === 0}>■ Stop</button>
         : profile?.user
