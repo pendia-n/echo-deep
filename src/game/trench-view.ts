@@ -16,26 +16,31 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
-  scene.fog = new T.FogExp2(fogColor, .021);
+  const fog = new T.FogExp2(fogColor, .016);
+  scene.fog = fog;
+  const shelfWater = new T.Color(0x146579);
+  const midWater = new T.Color(0x0b2a38);
+  const abyssWater = new T.Color(0x04111a);
   const camera = new T.PerspectiveCamera(63, 1, .07, 130);
   const focus = new T.Vector3(), target = new T.Vector3(), rig = new T.Vector3();
-  scene.add(new T.HemisphereLight(0x82bbc1, 0x07121e, 1.6));
-  const rim = new T.DirectionalLight(0x65b9d1, 2.8);rim.position.set(-5,12,8);scene.add(rim);
-  const beam = new T.SpotLight(0xffebbe, 260, 58, .48, .64, 1.55);
+  scene.add(new T.HemisphereLight(0x82bbc1, 0x07121e, 1.22));
+  const rim = new T.DirectionalLight(0x65b9d1, 2.3);rim.position.set(-5,12,8);scene.add(rim);
+  const beam = new T.SpotLight(0xffedcd, 385, 47, .44, .54, 1.65);
   const beamSpot = new T.Object3D();
   beam.target = beamSpot;
   scene.add(beam, beamSpot);
 
   const vertexCount = count * strata.length;
-  const rock = new T.MeshStandardMaterial({ vertexColors: true, roughness: .83, side: T.DoubleSide });
+  const rock = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .79, side: T.DoubleSide });
   rock.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vRock;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock=position;');
     shader.fragmentShader='varying vec3 vRock;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float strata=sin(vRock.y*3.1+sin(vRock.z*2.7)*.7+sin(vRock.x*4.)*.4);
       float pores=sin(vRock.x*51.)*sin(vRock.z*47.)*sin(vRock.y*31.);
-      diffuseColor.rgb*=.91+.065*strata+.035*pores;`);
+      diffuseColor.rgb*=.81+.14*strata+.05*pores;`);
   };
   const color = new T.Color();
+  const silhouettes = [0x123341,0x1b4653].map(shade=>new T.MeshBasicMaterial({color:shade,side:T.DoubleSide}));
   const cliffs = [-1, 1].map(side => {
     const geometry = new T.BufferGeometry();
     const points = new Float32Array(vertexCount * 3);
@@ -51,6 +56,13 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
     const mesh = new T.Mesh(geometry, rock);
     mesh.frustumCulled = false;
     scene.add(mesh);
+    silhouettes.forEach((material,index)=>{
+      const silhouette=new T.Mesh(geometry,material);
+      silhouette.frustumCulled=false;
+      silhouette.position.set(side*(3.7+index*4),0,-15-index*16);
+      silhouette.scale.z=1.28+index*.17;
+      scene.add(silhouette);
+    });
     return { side, geometry, points, colors };
   });
   const hull = new T.MeshStandardMaterial({ color: 0xf2bd61, metalness: .12, roughness: .37, emissive:0x7d4d11,emissiveIntensity:.23 });
@@ -100,6 +112,8 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const corals=new T.InstancedMesh(coralGeometry,new T.MeshStandardMaterial({color:0x82bbc1,emissive:0x164959,emissiveIntensity:.65,roughness:.6}),160);
   corals.frustumCulled=false;scene.add(corals);
   const coralPose=new T.Object3D();
+  const rockA=new T.Vector3(),rockB=new T.Vector3(),rockC=new T.Vector3();
+  const coralNormal=new T.Vector3(),coralEdge=new T.Vector3(),coralUp=new T.Vector3(0,1,0);
   const species = Array.from({ length: 6 }, (_, index) => {
     const swarm = new T.Group();
     const shell = new T.MeshStandardMaterial({
@@ -167,6 +181,11 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const resize = new ResizeObserver(fit); resize.observe(canvas); fit();
   return {
     render(dive: Dive, x: number, y: number, firstPerson: boolean, dt: number) {
+      const depthTint=Math.max(0,y-148);
+      fog.color.copy(shelfWater).lerp(midWater,Math.min(1,depthTint/1500))
+        .lerp(abyssWater,Math.min(1,Math.max(0,depthTint-1500)/5200));
+      fog.density=.013+.008*Math.min(1,depthTint/6200);
+      (scene.background as T.Color).copy(fog.color);
       const chunk = Math.floor(y / segment);
       const next = dive.seed + ':' + chunk + ':' + dive.model;
       if (next !== stamp) {
@@ -179,10 +198,12 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
             for (let j=0;j<strata.length;j++) {
               const k = (i * strata.length + j) * 3, n = hash(dive.seed, (start+i)*17+j+cliff.side*7);
               const rockX=cliff.side<0?walls.left:walls.right;
-              cliff.points[k]=rockX*scale+cliff.side*(Math.abs(strata[j])*.31+(n-.45)*.55);
+              const relief=Math.sin((start+i)*.76+j*.62)*.68+(n-.45)*1.12;
+              cliff.points[k]=rockX*scale+cliff.side*(Math.abs(strata[j])*.31+Math.max(-.25,relief));
               cliff.points[k+1]=-depth*scale+(j%2?.13:-.11);
               cliff.points[k+2]=strata[j]+(n-.5)*.49;
-              color.setHSL(.53+n*.045, .28+n*.19, .12+n*.13+j*.006);
+              const shelf=1-Math.min(1,Math.max(0,depth-148)/5500);
+              color.setHSL(.506+n*.048,.34+n*.18,.12+shelf*.07+n*.16+j*.009);
               color.toArray(cliff.colors,k);
             }
           }
@@ -199,11 +220,25 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
         }
         dustGeometry.attributes.position.needsUpdate=true;
         for(let i=0;i<160;i++){
-          const depth=(start+hash(dive.seed,i*7+chunk*19)*count)*segment;
-          const walls=trench(dive.seed,depth,dive.model),side=i%2?1:-1;
-          coralPose.position.set((side<0?walls.left:walls.right)*scale,-depth*scale,(hash(dive.seed,i+61)-.5)*9);
-          coralPose.rotation.set(0,0,side*(.4+hash(dive.seed,i)*1.1));
-          coralPose.scale.setScalar(.4+hash(dive.seed,i*3)*1.5);coralPose.updateMatrix();corals.setMatrixAt(i,coralPose.matrix);
+          const group=Math.floor(i/5);
+          const worldRow=start+Math.floor(group*(count-2)/32);
+          const cliff=cliffs[group%2];
+          const row=Math.min(count-2,worldRow-start);
+          const column=2+Math.floor(hash(dive.seed,worldRow*4)*3);
+          const vertex=row*strata.length+column;
+          rockA.fromArray(cliff.points,vertex*3);
+          rockB.fromArray(cliff.points,(vertex+strata.length)*3);
+          rockC.fromArray(cliff.points,(vertex+strata.length+1)*3);
+          coralNormal.subVectors(rockB,rockA).cross(coralEdge.subVectors(rockC,rockA)).normalize();
+          if(coralNormal.x*cliff.side>0)coralNormal.negate();
+          const along=.14+hash(dive.seed,worldRow*37+i%5)*.49;
+          const across=.09+hash(dive.seed,worldRow*41+i%5)*.20;
+          coralPose.position.copy(rockA).multiplyScalar(1-along-across)
+            .addScaledVector(rockB,along).addScaledVector(rockC,across).addScaledVector(coralNormal,.04);
+          coralPose.quaternion.setFromUnitVectors(coralUp,coralNormal);
+          coralPose.scale.setScalar(.52+hash(dive.seed,worldRow*53+i%5)*1.12);
+          coralPose.updateMatrix();
+          corals.setMatrixAt(i,coralPose.matrix);
         }
         corals.instanceMatrix.needsUpdate=true;
       }
