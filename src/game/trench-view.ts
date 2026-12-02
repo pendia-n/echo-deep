@@ -204,7 +204,8 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
       rover.visible=!firstPerson;
       for(const part of rover.children)if(part.name==='propeller')part.rotation.z+=dt*14;
       // A stable vertical frame keeps descent readable during lateral steering.
-      rig.set(focus.x+(firstPerson?0:4.6),focus.y+(firstPerson?.35:3.1),firstPerson?1.0:9.6);
+      const portrait=camera.aspect<.85;
+      rig.set(focus.x+(firstPerson?0:portrait?.8:4.6),focus.y+(firstPerson?.35:3.1),firstPerson?1.0:portrait?17/camera.aspect:9.6);
       if(reset||camera.position.distanceTo(rig)>40)camera.position.copy(rig);
       else camera.position.lerp(rig,1-Math.exp(-12*dt));
       target.set(focus.x+dx*1.1,focus.y-(firstPerson?6.5:3.0),firstPerson?-2.8:0);
