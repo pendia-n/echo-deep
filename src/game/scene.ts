@@ -1,4 +1,4 @@
-import { diveTickScale } from './simulation';
+import { creatureWarning, diveTickScale } from './simulation';
 import { hash, nearby, trench, thrust, type Dive } from './simulation';
 
 export type Camera = { x: number; y: number };
@@ -221,6 +221,18 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, d
     ctx.globalAlpha = echo ? 1 : Math.max(.47, 1 - distance / 670);
     fishArt(ctx, fish, time, echo);
     ctx.globalAlpha = 1;
+    const warning=creatureWarning(dive,fish);
+    if(warning>0){
+      const size=fish.size+6;
+      ctx.save();
+      ctx.strokeStyle='#ff916f';
+      ctx.globalAlpha=warning*.93;
+      ctx.lineWidth=2;
+      ctx.setLineDash([6,5]);
+      ellipse(ctx,fish.x,fish.y,size,size);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   ctx.save();

@@ -70,6 +70,18 @@ export function nearby(seed: number, from: number, to: number, step: number, mod
   return result;
 }
 
+// Predict closest approach within the next 600 ms for the visual warning.
+export function creatureWarning(dive: Dive, fish: ReturnType<typeof creature>) {
+  const offsetX=fish.x-dive.x, offsetY=fish.y-dive.y;
+  if(Math.hypot(offsetX,offsetY)>200)return 0;
+  const ahead=creature(dive.seed,fish.id,dive.step+600/diveFrameMs(dive.model),dive.model);
+  const moveX=ahead.x-fish.x-dive.vx*.6, moveY=ahead.y-fish.y-dive.vy*.6;
+  const speedSquared=moveX*moveX+moveY*moveY;
+  const nearest=speedSquared>0?Math.max(0,Math.min(1,-(offsetX*moveX+offsetY*moveY)/speedSquared)):0;
+  const gap=Math.hypot(offsetX+nearest*moveX,offsetY+nearest*moveY)-(fish.size*.71+18);
+  return Math.max(0,Math.min(1,1-gap/28));
+}
+
 export function newDive(seed: number): Dive {
   return {
     seed, model: 4, step: 0, active: 0, repairProgress: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,

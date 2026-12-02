@@ -1,4 +1,4 @@
-import { diveTickScale } from './simulation';
+import { creatureWarning, diveTickScale } from './simulation';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Dive, hash, nearby, trench, thrust } from './simulation';
@@ -151,6 +151,14 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
     scene.add(...specimens);
     return specimens;
   });
+  const warningGeometry=new T.RingGeometry(.9,1,16,1,Math.PI*.09,Math.PI*1.82);
+  const warningRings=school.map(()=>{
+    const marker=new T.Mesh(warningGeometry,new T.MeshBasicMaterial({
+      color:0xff916f,transparent:true,side:T.DoubleSide,depthWrite:false,
+    }));
+    scene.add(marker);
+    return marker;
+  });
   const dustPositions = new Float32Array(400 * 3);
   const dustGeometry = new T.BufferGeometry();
   dustGeometry.setAttribute('position', new T.BufferAttribute(dustPositions, 3));
@@ -268,6 +276,15 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
       const found=nearby(dive.seed,y-620,y+620,dive.step,dive.model);
       school.forEach((variants,i)=>{
         const fish=found[i];
+        const marker=warningRings[i];
+        const warning=fish?creatureWarning(dive,fish):0;
+        marker.visible=Boolean(fish&&warning>0);
+        if(fish&&marker.visible){
+          marker.position.set(fish.x*scale,-fish.y*scale,.45);
+          marker.quaternion.copy(camera.quaternion);
+          marker.scale.setScalar((fish.size+7)*scale);
+          marker.material.opacity=warning*.9;
+        }
         variants.forEach((model,species)=>{
           model.visible=fish?.family===species;
           if(!model.visible || !fish)return;
