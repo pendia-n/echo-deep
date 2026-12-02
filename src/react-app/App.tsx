@@ -1,7 +1,7 @@
 import type { createTrenchView } from '../game/trench-view';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { drawScene } from '../game/scene';
-import { advance, batchSize, frameMs, newDive, rewardSteps, repairSteps, type Dive } from '../game/simulation';
+import { advance, diveBatchSize, diveFrameMs, diveTickScale, newDive, rewardSteps, repairSteps, type Dive } from '../game/simulation';
 import './App.css';
 
 type Profile = { user: { id: string; username: string } | null; balance?: number | null };
@@ -174,6 +174,8 @@ function App() {
       previous = now;
       const state = control.current;
       if (state.run && !state.run.finished && !state.ending && !document.hidden) {
+        const frameMs = diveFrameMs(state.run.dive.model);
+        const batchSize = diveBatchSize(state.run.dive.model);
         timeInFrame += delta;
         while (timeInFrame >= frameMs) {
           timeInFrame -= frameMs;
@@ -370,7 +372,7 @@ function App() {
           </div>
           <div className="flight-actions">
             {trenchReady && <button className="text-button" type="button" onClick={selectCamera}>{cameraMode==='pilot'?'Chase view':'Pilot view'}</button>}
-            <button className="sonar" type="button" onClick={() => { control.current.sonar = true; }} disabled={hud.step - hud.sonar < 34}>◉ Sonar</button>
+            <button className="sonar" type="button" onClick={() => { control.current.sonar = true; }} disabled={(hud.step - hud.sonar) * diveTickScale(hud.model) < 34}>◉ Sonar</button>
             <button className="text-button" type="button" onClick={() => void end()} disabled={busy}>End dive</button>
           </div>
         </div>

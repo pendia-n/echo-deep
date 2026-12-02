@@ -1,6 +1,8 @@
 // The browser and the Worker replay the same fixed-rate submarine physics.
 export const frameMs = 100;
-export const batchSize = 10;
+export const diveFrameMs = (model = 1) => model >= 4 ? 50 : frameMs;
+export const diveBatchSize = (model = 1) => 1000 / diveFrameMs(model);
+export const diveTickScale = (model = 1) => diveFrameMs(model) / frameMs;
 export const repairSteps = 120_000 / frameMs;
 export const rewardSteps = 600_000 / frameMs;
 export const thrust = [
@@ -47,7 +49,7 @@ export function creature(seed: number, id: number, step: number, model = 2) {
   const size = 14 + tier * .46 + r * 15;
   const family = Math.floor(hash(seed, id * 7 + 4) * families.length);
   const speed = model >= 3 ? 1 + 1.8 * (1 - Math.exp(-base / 3400)) : 1;
-  const t = step / 10 * speed;
+  const t = step * diveTickScale(model) / 10 * speed;
   const y = base + Math.sin(t * .53 + phase) * (model >= 3 ? 25 + r * 51 : 11 + r * 24);
   const wall = trench(seed, y, model);
   const fraction = .15 + r * .7 + Math.sin(t * (.55 + tier * .014) + phase) * (.12 + tier * .002);
@@ -70,8 +72,8 @@ export function nearby(seed: number, from: number, to: number, step: number, mod
 
 export function newDive(seed: number): Dive {
   return {
-    seed, model: 3, step: 0, active: 0, repairProgress: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
-    wall: false, hull: 100, hurt: -20, sonar: -65, sonarX: 0, sonarY: 148,
+    seed, model: 4, step: 0, active: 0, repairProgress: 0, x: 0, y: 148, vx: 0, vy: 0, heading: 5,
+    wall: false, hull: 100, hurt: -40, sonar: -130, sonarX: 0, sonarY: 148,
     deepest: 148, still: 0, discoveries: [], creatureContacts: [],
   };
 }
@@ -80,26 +82,28 @@ export function advance(dive: Dive, input: number) {
   if (dive.hull <= 0) return;
   dive.step += 1;
   const direction = input & 15;
-  if ((input & 16) && dive.step - dive.sonar >= 34) {
+  const model = dive.model ?? 1;
+  const tickScale = diveTickScale(model);
+  if ((input & 16) && (dive.step - dive.sonar) * tickScale >= 34) {
     dive.sonar = dive.step;
     dive.sonarX = dive.x;
     dive.sonarY = dive.y;
   }
   const [dx, dy] = thrust[direction];
-  const model = dive.model ?? 1;
   const descent = Math.max(0, dive.y - 1600);
   const topSpeed = model >= 3 ? 99 + 68 * (1 - Math.exp(-descent / 2200)) : 99;
   const handling = model >= 3 ? .58 - .06 * (1 - Math.exp(-descent / 1900)) : .58;
   if (direction > 0) dive.heading = direction;
-  dive.vx += (dx * topSpeed - dive.vx) * handling;
-  dive.vy += (dy * topSpeed - dive.vy) * handling;
+  const response = model >= 4 ? 1 - (1 - handling) ** tickScale : handling;
+  dive.vx += (dx * topSpeed - dive.vx) * response;
+  dive.vy += (dy * topSpeed - dive.vy) * response;
   const oldX = dive.x;
   const oldY = dive.y;
-  dive.y = Math.max(28, dive.y + dive.vy / 10);
+  dive.y = Math.max(28, dive.y + dive.vy * tickScale / 10);
   const wall = trench(dive.seed, dive.y, model);
   const low = wall.left + clearance;
   const high = wall.right - clearance;
-  dive.x += dive.vx / 10;
+  dive.x += dive.vx * tickScale / 10;
   const impact = dive.x < low || dive.x > high;
   if (impact) {
     dive.x = Math.max(low, Math.min(high, dive.x));
@@ -117,14 +121,14 @@ export function advance(dive: Dive, input: number) {
     const distance = Math.hypot(fish.x - dive.x, fish.y - dive.y);
     if (distance <= fish.size * .71 + 18) {
       hits.push(fish.id);
-      if (dive.step - dive.hurt >= 13 && !dive.creatureContacts.includes(fish.id)) {
+      if ((dive.step - dive.hurt) * tickScale >= 13 && !dive.creatureContacts.includes(fish.id)) {
         dive.hull = Math.max(0, dive.hull - fish.damage);
         dive.hurt = dive.step;
       }
     }
   }
   dive.creatureContacts = hits;
-  const sonarAge = dive.step - dive.sonar;
+  const sonarAge = (dive.step - dive.sonar) * tickScale;
   if (sonarAge <= 20) {
     for (const fish of nearby(dive.seed, dive.sonarY - 340, dive.sonarY + 340, dive.step, model)) {
       const d = Math.hypot(fish.x - dive.sonarX, fish.y - dive.sonarY);
@@ -136,18 +140,18 @@ export function advance(dive: Dive, input: number) {
   // Movement counts only near the expedition frontier. Repeating a safe loop or
   // leaving the submarine parked cannot earn survival minutes.
   dive.deepest = Math.max(dive.deepest, dive.y);
-  const moving = direction !== 0 && Math.hypot(dive.x - oldX, dive.y - oldY) > 2.8;
+  const moving = direction !== 0 && Math.hypot(dive.x - oldX, dive.y - oldY) > 2.8 * tickScale;
   const nearFrontier = dive.y > Math.max(190, dive.deepest - 420);
   if (moving && nearFrontier && dive.hull > 0) {
-    dive.still = dive.y >= dive.deepest - 1 && dive.y > oldY ? 0 : dive.still + 1;
-    if (dive.still <= 180) dive.active += 1;
+    dive.still = dive.y >= dive.deepest - 1 && dive.y > oldY ? 0 : dive.still + tickScale;
+    if (dive.still <= 180) dive.active += tickScale;
   }
 
   // Repairs need uninterrupted navigation, independent of the reward frontier.
-  if (dive.hurt === dive.step || dive.hull >= 100 || direction === 0 || Math.hypot(dive.x - oldX, dive.y - oldY) <= .8) {
+  if (dive.hurt === dive.step || dive.hull >= 100 || direction === 0 || Math.hypot(dive.x - oldX, dive.y - oldY) <= .8 * tickScale) {
     dive.repairProgress = 0;
   } else if (dive.hull > 0) {
-    dive.repairProgress = (dive.repairProgress ?? 0) + 1;
+    dive.repairProgress = (dive.repairProgress ?? 0) + tickScale;
     if (dive.repairProgress >= repairSteps) {
       dive.hull = Math.min(100, dive.hull + 10);
       dive.repairProgress = 0;

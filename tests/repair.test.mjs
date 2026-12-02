@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advance, newDive, repairSteps, trench } from '../src/game/simulation.ts';
+import { advance, newDive, repairSteps, trench, diveFrameMs, diveBatchSize } from '../src/game/simulation.ts';
 
 function damagedDive(hull = 75) {
-  return { ...newDive(31), y: 230, deepest: 230, hull, repairProgress: repairSteps - 2 };
+  return { ...newDive(31), y: 230, deepest: 230, hull, repairProgress: repairSteps - 1 };
 }
 
 test('hull repair waits for two active minutes, repeats, and caps at full', () => {
@@ -28,7 +28,7 @@ test('parking clears repair progress and moving outside the reward frontier stil
   assert.equal(dive.repairProgress, 0);
 
   dive.deepest = 1000;
-  dive.repairProgress = repairSteps - 1;
+  dive.repairProgress = repairSteps - .5;
   advance(dive, 5);
   assert.equal(dive.active, 0);
   assert.equal(dive.hull, 85);
@@ -37,9 +37,20 @@ test('parking clears repair progress and moving outside the reward frontier stil
 test('a real wall strike resets repairs and a lethal hit cannot heal', () => {
   for (const hull of [75, 25]) {
     const dive = damagedDive(hull);
-    dive.x = trench(dive.seed, dive.y).right - 23;
+    dive.x = trench(dive.seed, dive.y).right - 22.25;
     advance(dive, 3);
     assert.equal(dive.hull, hull - 25);
     assert.equal(dive.repairProgress, 0);
   }
+});
+
+test('new dives sample twice as often while old dives retain their timing', () => {
+  const quick = newDive(31);
+  const old = { ...newDive(31), model: 3 };
+  assert.equal(diveFrameMs(quick.model), 50);
+  assert.equal(diveFrameMs(old.model), 100);
+  for (const dive of [old, quick]) assert.equal(diveFrameMs(dive.model) * diveBatchSize(dive.model), 1000);
+  advance(quick, 3);
+  assert.ok(quick.x > 0);
+  assert.equal(quick.step, 1);
 });

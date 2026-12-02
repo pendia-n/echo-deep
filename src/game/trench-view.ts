@@ -1,3 +1,4 @@
+import { diveTickScale } from './simulation';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Dive, hash, nearby, trench, thrust } from './simulation';
@@ -225,7 +226,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
       beam.position.set(focus.x,focus.y+.2,1.3);beamSpot.position.set(focus.x+dx*2,focus.y-12,-1);
       backgroundGlow.position.set(focus.x,focus.y+13,-7);
       frontLight.position.set(focus.x+3,focus.y+3,5);
-      const scanAge=dive.step-dive.sonar;
+      const scanAge=(dive.step-dive.sonar)*diveTickScale(dive.model);
       ring.visible=scanAge>=0&&scanAge<13;
       ring.rotation.x=0;ring.position.set(dive.sonarX*scale,-dive.sonarY*scale,.06); ring.scale.setScalar(1+scanAge*1.3);
       ring.material.opacity=Math.max(0, .85-scanAge*.055);
@@ -235,10 +236,10 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
         variants.forEach((model,species)=>{
           model.visible=fish?.family===species;
           if(!model.visible || !fish)return;
-          model.position.set(fish.x*scale,-fish.y*scale,Math.sin(dive.step*.11+fish.phase)*.24);
-          model.rotation.set(.15*Math.sin(dive.step*.12+fish.phase),fish.facing*Math.PI*.5,Math.sin(dive.step*.08+fish.phase)*.16);
+          model.position.set(fish.x*scale,-fish.y*scale,Math.sin(dive.step*diveTickScale(dive.model)*.11+fish.phase)*.24);
+          model.rotation.set(.15*Math.sin(dive.step*diveTickScale(dive.model)*.12+fish.phase),fish.facing*Math.PI*.5,Math.sin(dive.step*diveTickScale(dive.model)*.08+fish.phase)*.16);
           model.scale.setScalar(fish.size*scale);
-          for(let k=1;k<Math.min(6,model.children.length);k++)model.children[k].rotation.z=Math.sin(dive.step*.20+fish.phase+k*.9)*.10;
+          for(let k=1;k<Math.min(6,model.children.length);k++)model.children[k].rotation.z=Math.sin(dive.step*diveTickScale(dive.model)*.20+fish.phase+k*.9)*.10;
         });
       });
       renderer.render(scene,camera);

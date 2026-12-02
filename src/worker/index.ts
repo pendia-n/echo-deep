@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
-import { advance, batchSize, frameMs, hash, newDive, rewardSteps, type Dive } from '../game/simulation';
+import { advance, diveBatchSize, diveFrameMs, hash, newDive, rewardSteps, type Dive } from '../game/simulation';
 
 type Bindings = {
   BALAGAN: Fetcher;
@@ -111,7 +111,7 @@ export class DiveRoom extends DurableObject<Bindings> {
       const from = input.from ?? (ending ? run.dive.step : undefined);
       const frames = input.frames ?? (ending ? [] : undefined);
       if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 0 || !Array.isArray(frames)
-        || (!ending && !frames.length) || frames.length > batchSize * (ending ? 4 : 2)
+        || (!ending && !frames.length) || frames.length > diveBatchSize(run.dive.model) * (ending ? 4 : 2)
         || frames.some(value => !Number.isInteger(value) || value < 0 || value > 24 || (value & 15) > 8)) {
         return json({ error: 'Invalid controls.' }, 400);
       }
@@ -123,7 +123,7 @@ export class DiveRoom extends DurableObject<Bindings> {
       const pending = frames.slice(run.dive.step - from);
       if (pending.length) {
         const now = Date.now();
-        const dueAt = run.clock + pending.length * frameMs;
+        const dueAt = run.clock + pending.length * diveFrameMs(run.dive.model);
         if (dueAt > now + 300) return json({ wait: Math.max(120, dueAt - now) }, 429);
         run.clock = Math.max(now - 350, dueAt);
         for (const value of pending) advance(run.dive, value);

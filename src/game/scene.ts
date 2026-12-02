@@ -1,3 +1,4 @@
+import { diveTickScale } from './simulation';
 import { hash, nearby, trench, thrust, type Dive } from './simulation';
 
 export type Camera = { x: number; y: number };
@@ -208,7 +209,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, d
   ctx.beginPath(); ctx.moveTo(-4, 13); ctx.lineTo(-111, 229); ctx.lineTo(111, 229); ctx.lineTo(4, 13); ctx.closePath(); ctx.fill();
   ctx.restore();
 
-  const ping = dive.step - dive.sonar;
+  const ping = (dive.step - dive.sonar) * diveTickScale(dive.model);
   if (ping >= 0 && ping <= 20) {
     ctx.lineWidth = 2.4 - ping * .08;
     ctx.strokeStyle = 'rgba(107,234,209,' + ((1 - ping / 20) * .72) + ')';
@@ -245,8 +246,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, d
   ctx.fillStyle = '#fff5b9'; ellipse(ctx, 22, 0, 3.8, 3.1); ctx.fill();
   ctx.restore();
   ctx.restore();
-  if (dive.step - dive.hurt < 7) {
-    ctx.strokeStyle = 'rgba(231, 97, 72, ' + ((1 - (dive.step - dive.hurt) / 7) * .65) + ')';
+  if (((dive.step - dive.hurt) * diveTickScale(dive.model)) < 7) {
+    ctx.strokeStyle = 'rgba(231, 97, 72, ' + ((1 - (((dive.step - dive.hurt) * diveTickScale(dive.model))) / 7) * .65) + ')';
     ctx.lineWidth = 11;
     ctx.strokeRect(2, 2, w - 4, h - 4);
   }
