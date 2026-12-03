@@ -4,9 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Dive, hash, nearby, trench, thrust } from './simulation';
 
 const scale = .055;
-const segment = 45;
-const count = 36;
-const strata = [-8, -4.5, -2.2, 0, 2.8, 6, 10];
+const segment = 20;
+const count = 80;
+const strata = [-12,-9,-7,-5,-3,-1.5,0,1.5,3,5,7,9,12];
 const fogColor = 0x061f2c;
 
 export function createTrenchView(canvas: HTMLCanvasElement) {
@@ -34,10 +34,14 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const rock = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .79, side: T.DoubleSide });
   rock.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vRock;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock=position;');
-    shader.fragmentShader='varying vec3 vRock;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float strata=sin(vRock.y*3.1+sin(vRock.z*2.7)*.7+sin(vRock.x*4.)*.4);
-      float pores=sin(vRock.x*51.)*sin(vRock.z*47.)*sin(vRock.y*31.);
-      diffuseColor.rgb*=.81+.14*strata+.05*pores;`);
+    shader.fragmentShader=`varying vec3 vRock;
+float rockHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float rockNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rockHash(i),rockHash(i+vec2(1,0)),f.x),mix(rockHash(i+vec2(0,1)),rockHash(i+vec2(1,1)),f.x),f.y);}
+`+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 stone=vRock.yz+vec2(sin(vRock.x*.7)*.7,vRock.x*.4);
+      float grain=rockNoise(stone*1.1)*.55+rockNoise(stone*3.7)*.3+rockNoise(stone*11.)*.15;
+      diffuseColor.rgb*=.78+grain*.32;
+`);
   };
   const color = new T.Color();
   const silhouettes = [0x123341,0x1b4653].map(shade=>new T.MeshBasicMaterial({color:shade,side:T.DoubleSide}));
@@ -115,7 +119,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const coralGeometry=mergeGeometries(branches);branches.forEach(geometry=>geometry.dispose());
   const corals=new T.InstancedMesh(coralGeometry,new T.MeshStandardMaterial({color:0x82bbc1,emissive:0x164959,emissiveIntensity:.65,roughness:.6}),160);
   corals.frustumCulled=false;scene.add(corals);
-  const sponges=new T.InstancedMesh(new T.LatheGeometry([new T.Vector2(.18,0),new T.Vector2(.25,.12),new T.Vector2(.20,.6),new T.Vector2(.27,.75),new T.Vector2(.20,.78),new T.Vector2(.13,.60)],24),new T.MeshStandardMaterial({color:0x9b85bc,emissive:0x342c51,emissiveIntensity:.3,roughness:.72,side:T.DoubleSide}),160);
+  const sponges=new T.InstancedMesh(new T.LatheGeometry([new T.Vector2(.18,0),new T.Vector2(.25,.12),new T.Vector2(.20,.6),new T.Vector2(.27,.75),new T.Vector2(.20,.78),new T.Vector2(.13,.60)],24),new T.MeshStandardMaterial({color:0x579a9e,emissive:0x163f48,emissiveIntensity:.3,roughness:.72,side:T.DoubleSide}),160);
   const kelpCurve=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(.08,.38,.03),new T.Vector3(-.12,.8,.02),new T.Vector3(.09,1.3,0)]);
   const kelpMaterial=new T.MeshStandardMaterial({color:0x4c9a83,roughness:.6,side:T.DoubleSide});
   const kelpTime={value:0};kelpMaterial.onBeforeCompile=shader=>{shader.uniforms.kelpTime=kelpTime;shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float kelpTime;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(kelpTime+position.y*3.)*position.y*position.y*.06;');};
@@ -124,7 +128,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   for(const growth of [sponges,kelp]){growth.frustumCulled=false;scene.add(growth);}
 
   const outcropMaterial=new T.MeshStandardMaterial({color:0xffffff,flatShading:true,roughness:.92});
-  const outcrops=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),outcropMaterial,120);
+  const outcrops=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),outcropMaterial,160);
   outcrops.frustumCulled=false;scene.add(outcrops);
   const coralPose=new T.Object3D();
   const rockA=new T.Vector3(),rockB=new T.Vector3(),rockC=new T.Vector3();
@@ -221,12 +225,12 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
             for (let j=0;j<strata.length;j++) {
               const k = (i * strata.length + j) * 3, n = hash(dive.seed, (start+i)*17+j+cliff.side*7);
               const rockX=cliff.side<0?walls.left:walls.right;
-              const relief=Math.sin((start+i)*.76+j*.62)*.68+(n-.45)*1.12;
+              const relief=Math.sin(depth*.017+j*.62)*.35+Math.sin(depth*.047+j*1.7)*.14+(n-.5)*.24;
               cliff.points[k]=rockX*scale+cliff.side*(Math.abs(strata[j])*.31+Math.max(-.25,relief));
               cliff.points[k+1]=-depth*scale+(j%2?.13:-.11);
               cliff.points[k+2]=strata[j]+(n-.5)*.49;
               const shelf=1-Math.min(1,Math.max(0,depth-148)/5500);
-              color.setHSL(.506+n*.048,.34+n*.18,.12+shelf*.07+n*.16+j*.009);
+              color.setHSL(.506+n*.025,.34+n*.10,.12+shelf*.055+n*.06+j*.004);
               color.toArray(cliff.colors,k);
             }
           }
@@ -243,9 +247,9 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           dustPositions[i*3+2]=(hash(dive.seed,i*3+5)-.5)*15;
         }
         dustGeometry.attributes.position.needsUpdate=true;
-        for(let i=0;i<120;i++){
-          const row=start+Math.floor(i/12);
-          const slot=i%12;
+        for(let i=0;i<160;i++){
+          const row=start+Math.floor(i/2);
+          const slot=i%2;
           const worldKey=row*97+slot;
           const side=i%2===0?-1:1;
           const depth=(row+hash(dive.seed,worldKey*809)*.8)*segment;
@@ -261,8 +265,8 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
         outcrops.instanceMatrix.needsUpdate=true;
         if(outcrops.instanceColor)outcrops.instanceColor.needsUpdate=true;
         for(let i=0;i<160;i++){
-          const group=Math.floor(i/5);
-          const worldRow=start+Math.floor(group*(count-2)/32);
+          const group=Math.floor(i/2);
+          const worldRow=start+group;
           const cliff=cliffs[group%2];
           const row=Math.min(count-2,worldRow-start);
           const column=2+Math.floor(hash(dive.seed,worldRow*4)*3);
@@ -272,14 +276,14 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           rockC.fromArray(cliff.points,(vertex+strata.length+1)*3);
           coralNormal.subVectors(rockB,rockA).cross(coralEdge.subVectors(rockC,rockA)).normalize();
           if(coralNormal.x*cliff.side>0)coralNormal.negate();
-          const along=.14+hash(dive.seed,worldRow*37+i%5)*.49;
-          const across=.09+hash(dive.seed,worldRow*41+i%5)*.20;
+          const along=.14+hash(dive.seed,worldRow*37+i%2)*.49;
+          const across=.09+hash(dive.seed,worldRow*41+i%2)*.20;
           coralPose.position.copy(rockA).multiplyScalar(1-along-across)
             .addScaledVector(rockB,along).addScaledVector(rockC,across).addScaledVector(coralNormal,.04);
           coralPose.quaternion.setFromUnitVectors(coralUp,coralNormal);
-          coralPose.scale.setScalar(.92+hash(dive.seed,worldRow*53+i%5)*1.36);
+          coralPose.scale.setScalar(.92+hash(dive.seed,worldRow*53+i%2)*1.36);
           coralPose.updateMatrix();
-          const family=Math.floor(hash(dive.seed,worldRow*71+i%5)*3);
+          const family=Math.floor(hash(dive.seed,worldRow*71+i%2)*3);
           growths.forEach((growth,index)=>growth.setMatrixAt(i,index===family?coralPose.matrix:emptyGrowth));
         }
         growths.forEach(growth=>growth.instanceMatrix.needsUpdate=true);
