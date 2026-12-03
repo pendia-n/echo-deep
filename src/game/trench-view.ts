@@ -115,6 +115,14 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   const coralGeometry=mergeGeometries(branches);branches.forEach(geometry=>geometry.dispose());
   const corals=new T.InstancedMesh(coralGeometry,new T.MeshStandardMaterial({color:0x82bbc1,emissive:0x164959,emissiveIntensity:.65,roughness:.6}),160);
   corals.frustumCulled=false;scene.add(corals);
+  const sponges=new T.InstancedMesh(new T.LatheGeometry([new T.Vector2(.18,0),new T.Vector2(.25,.12),new T.Vector2(.20,.6),new T.Vector2(.27,.75),new T.Vector2(.20,.78),new T.Vector2(.13,.60)],24),new T.MeshStandardMaterial({color:0x9b85bc,emissive:0x342c51,emissiveIntensity:.3,roughness:.72,side:T.DoubleSide}),160);
+  const kelpCurve=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(.08,.38,.03),new T.Vector3(-.12,.8,.02),new T.Vector3(.09,1.3,0)]);
+  const kelpMaterial=new T.MeshStandardMaterial({color:0x4c9a83,roughness:.6,side:T.DoubleSide});
+  const kelpTime={value:0};kelpMaterial.onBeforeCompile=shader=>{shader.uniforms.kelpTime=kelpTime;shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float kelpTime;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(kelpTime+position.y*3.)*position.y*position.y*.06;');};
+  const kelp=new T.InstancedMesh(new T.TubeGeometry(kelpCurve,24,.065,8,false),kelpMaterial,160);
+  const growths=[corals,sponges,kelp],emptyGrowth=new T.Matrix4().makeScale(0,0,0);
+  for(const growth of [sponges,kelp]){growth.frustumCulled=false;scene.add(growth);}
+
   const outcropMaterial=new T.MeshStandardMaterial({color:0xffffff,flatShading:true,roughness:.92});
   const outcrops=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),outcropMaterial,120);
   outcrops.frustumCulled=false;scene.add(outcrops);
@@ -271,10 +279,12 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           coralPose.quaternion.setFromUnitVectors(coralUp,coralNormal);
           coralPose.scale.setScalar(.92+hash(dive.seed,worldRow*53+i%5)*1.36);
           coralPose.updateMatrix();
-          corals.setMatrixAt(i,coralPose.matrix);
+          const family=Math.floor(hash(dive.seed,worldRow*71+i%5)*3);
+          growths.forEach((growth,index)=>growth.setMatrixAt(i,index===family?coralPose.matrix:emptyGrowth));
         }
-        corals.instanceMatrix.needsUpdate=true;
+        growths.forEach(growth=>growth.instanceMatrix.needsUpdate=true);
       }
+      kelpTime.value=performance.now()/1000;
       const [dx,dy]=thrust[dive.heading];
       const reset=!initialized||oldRun!==dive.seed;
       initialized=true;oldRun=dive.seed;
