@@ -225,6 +225,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           cliff.geometry.attributes.position.needsUpdate=true;
           cliff.geometry.attributes.color.needsUpdate=true;
           cliff.geometry.computeVertexNormals();
+          cliff.geometry.computeBoundingSphere();
         }
         for(let i=0;i<400;i++){
           const depth=(start+hash(dive.seed,chunk*501+i*3)*count)*segment;
@@ -235,18 +236,19 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
         }
         dustGeometry.attributes.position.needsUpdate=true;
         for(let i=0;i<120;i++){
-          const group=Math.floor(i/6);
-          const row=start+Math.floor(group*(count-2)/20);
+          const row=start+Math.floor(i/12);
+          const slot=i%12;
+          const worldKey=row*97+slot;
           const side=i%2===0?-1:1;
-          const depth=(row+hash(dive.seed,chunk*809+i*5)*.8)*segment;
+          const depth=(row+hash(dive.seed,worldKey*809)*.8)*segment;
           const walls=trench(dive.seed,depth,dive.model);
-          const centerZ=(hash(dive.seed,chunk*827+group*37)-.5)*15;
-          const scaleRock=.42+hash(dive.seed,chunk*811+i*7)*1.25;
-          coralPose.position.set((side<0?walls.left:walls.right)*scale-side*(.42+scaleRock*.18),-depth*scale,centerZ+(hash(dive.seed,chunk*821+i*11)-.5)*3.2);
-          coralPose.rotation.set(hash(dive.seed,i*13)*.7,hash(dive.seed,i*17)*6.28,hash(dive.seed,i*19)*.7);
-          coralPose.scale.set(scaleRock,scaleRock*(.62+hash(dive.seed,i*23)*.7),scaleRock);
+          const centerZ=(hash(dive.seed,row*827+Math.floor(slot/2)*37)-.5)*15;
+          const scaleRock=.42+hash(dive.seed,worldKey*811)*1.25;
+          coralPose.position.set((side<0?walls.left:walls.right)*scale-side*(.42+scaleRock*.18),-depth*scale,centerZ+(hash(dive.seed,worldKey*821)-.5)*3.2);
+          coralPose.rotation.set(hash(dive.seed,worldKey*13)*.7,hash(dive.seed,worldKey*17)*6.28,hash(dive.seed,worldKey*19)*.7);
+          coralPose.scale.set(scaleRock,scaleRock*(.62+hash(dive.seed,worldKey*23)*.7),scaleRock);
           coralPose.updateMatrix();outcrops.setMatrixAt(i,coralPose.matrix);
-          color.setHSL(.49+hash(dive.seed,i*29)*.08,.34,.30+hash(dive.seed,i*31)*.17);outcrops.setColorAt(i,color);
+          color.setHSL(.49+hash(dive.seed,worldKey*29)*.08,.34,.30+hash(dive.seed,worldKey*31)*.17);outcrops.setColorAt(i,color);
         }
         outcrops.instanceMatrix.needsUpdate=true;
         if(outcrops.instanceColor)outcrops.instanceColor.needsUpdate=true;
