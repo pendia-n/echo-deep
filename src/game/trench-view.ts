@@ -102,7 +102,7 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
   // The world uses actual downward Y. X remains the simulation's lateral axis.
   const backgroundGlow=new T.PointLight(0x276d88,90,45,2);scene.add(backgroundGlow);
   const frontLight=new T.PointLight(0xffe6b7,45,19,1.3);scene.add(frontLight);
-  const wallLights=[-1,1].map(side=>{const light=new T.PointLight(0x64c9c5,58,34,2);scene.add(light);return {side,light};});
+  const wallLights=[-1,1].map(side=>{const light=new T.PointLight(0x64c9c5,26,34,2);scene.add(light);return {side,light};});
   const shaftGeometry=new T.CylinderGeometry(.14,3.2,28,18,1,true);
   const shaftMaterial=new T.MeshBasicMaterial({color:0x8be9d8,transparent:true,opacity:.055,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
   const shafts=[-7,0,7].map((offset,index)=>{const shaft=new T.Mesh(shaftGeometry,shaftMaterial.clone());shaft.material.opacity=index===1?.035:.055;scene.add(shaft);return {offset,shaft};});
@@ -243,8 +243,8 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
           const depth=(row+hash(dive.seed,worldKey*809)*.8)*segment;
           const walls=trench(dive.seed,depth,dive.model);
           const centerZ=(hash(dive.seed,row*827+Math.floor(slot/2)*37)-.5)*15;
-          const scaleRock=.42+hash(dive.seed,worldKey*811)*1.25;
-          coralPose.position.set((side<0?walls.left:walls.right)*scale-side*(.42+scaleRock*.18),-depth*scale,centerZ+(hash(dive.seed,worldKey*821)-.5)*3.2);
+          const scaleRock=.30+hash(dive.seed,worldKey*811)*.70;
+          coralPose.position.set((side<0?walls.left:walls.right)*scale+side*(.35+scaleRock*.55),-depth*scale,centerZ+(hash(dive.seed,worldKey*821)-.5)*3.2);
           coralPose.rotation.set(hash(dive.seed,worldKey*13)*.7,hash(dive.seed,worldKey*17)*6.28,hash(dive.seed,worldKey*19)*.7);
           coralPose.scale.set(scaleRock,scaleRock*(.62+hash(dive.seed,worldKey*23)*.7),scaleRock);
           coralPose.updateMatrix();outcrops.setMatrixAt(i,coralPose.matrix);
@@ -286,10 +286,12 @@ export function createTrenchView(canvas: HTMLCanvasElement) {
       for(const part of rover.children)if(part.name==='propeller')part.rotation.z+=dt*14;
       // A stable vertical frame keeps descent readable during lateral steering.
       const portrait=camera.aspect<.85;
-      rig.set(focus.x+(firstPerson?0:portrait?.8:4.6),focus.y+(firstPerson?.35:3.1),firstPerson?1.0:portrait?17/camera.aspect:9.6);
+      const corridor=trench(dive.seed,y,dive.model);
+      const centerX=(corridor.left+corridor.right)*scale*.5;
+      rig.set(firstPerson?focus.x:centerX+(focus.x-centerX)*.35,focus.y+(firstPerson?.35:4.8),firstPerson?1.0:portrait?17/camera.aspect:17.2);
       if(reset||camera.position.distanceTo(rig)>40)camera.position.copy(rig);
       else camera.position.lerp(rig,1-Math.exp(-12*dt));
-      target.set(focus.x+dx*1.1,focus.y-(firstPerson?6.5:3.0),firstPerson?-2.8:0);
+      target.set(focus.x+dx*1.1,focus.y-(firstPerson?6.5:4.8),firstPerson?-2.8:0);
       camera.lookAt(target);
       beam.position.set(focus.x,focus.y+.2,1.3);beamSpot.position.set(focus.x+dx*2,focus.y-12,-1);
       backgroundGlow.position.set(focus.x,focus.y+13,-7);
