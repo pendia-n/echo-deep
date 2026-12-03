@@ -124,3 +124,7 @@ meter::-moz-meter-bar { background: #afd29b; }
 
 .flight .trench-webgl { display:none; }
 .flight .trench-visible { display:block; }
+
+.shell--playing:has(> iframe[data-sponsor-frame=image]) { grid-template-rows: auto auto minmax(0,1fr); }
+.shell:has(> iframe[data-sponsor-frame=image]) .flight { min-height: calc(100svh - 118px); }
+.shell--playing:has(> iframe[data-sponsor-frame=image]) .flight { min-height: 0; }
